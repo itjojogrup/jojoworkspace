@@ -1,0 +1,8 @@
+**/node_modules
+**/.next
+target
+.git
+.env*
+**/.dev.vars*
+**/*.dump
+**/*.bak

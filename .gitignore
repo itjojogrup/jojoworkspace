@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+target/
+build/
+.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.sql.gz
+*.dump
+*.bak

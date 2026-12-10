@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: workspace
+      POSTGRES_USER: workspace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./database/migrations/001_module_registry.sql:/docker-entrypoint-initdb.d/001_module_registry.sql:ro
+  api:
+    build:
+      context: .
+      dockerfile: deployment/native/api.Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+  web:
+    build:
+      context: .
+      dockerfile: deployment/native/web.Dockerfile
+    ports:
+      - "127.0.0.1:3000:3000"
+volumes:
+  postgres_data:
