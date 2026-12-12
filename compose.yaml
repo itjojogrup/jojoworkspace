@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql
-      - ./database/migrations/001_module_registry.sql:/docker-entrypoint-initdb.d/001_module_registry.sql:ro
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
   api:
     build:
       context: .
