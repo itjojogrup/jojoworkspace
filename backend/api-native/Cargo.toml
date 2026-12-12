@@ -6,3 +6,6 @@ edition = "2021"
 workspace-core = { path = "../core" }
 axum = "0.8"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+tokio-postgres = "0.7"
+serde = {version="1",features=["derive"]}
+sha2 = "0.10"

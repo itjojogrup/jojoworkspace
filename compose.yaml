@@ -9,12 +9,16 @@ services:
       - postgres_data:/var/lib/postgresql
       - ./database/migrations:/docker-entrypoint-initdb.d:ro
   api:
+    environment:
+      MODULE_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     build:
       context: .
       dockerfile: deployment/native/api.Dockerfile
     ports:
       - "127.0.0.1:8080:8080"
   web:
+    environment:
+      MODULE_API: http://api:8080
     build:
       context: .
       dockerfile: deployment/native/web.Dockerfile

@@ -1,6 +1,6 @@
 FROM rust:1.90-bookworm AS build
 WORKDIR /src
-COPY Cargo.toml ./
+COPY Cargo.toml Cargo.lock ./
 COPY backend ./backend
 RUN cargo build --release -p workspace-api-native
 FROM debian:bookworm-slim

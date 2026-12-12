@@ -9,7 +9,7 @@ For Rust tests: cargo test -p workspace-core.
 For frontend: cd apps/workspace && npm install && npm run build.
 For Worker: cd backend/api-cloudflare && npx wrangler dev (install Wrangler and worker-build first). Deploy only after security review.
 
-The settings UI is explicitly a local preview, not an authenticated administration console. SQL schema is a starting migration, not a conversion of an existing database. API adapters expose only public health/catalog data; no employee or financial endpoints. Production requires authenticated authorization, scoped persistence, audit, integration adapters and migration verification.
+The settings UI starts in local preview. The native API also supports scoped module sessions for local development. The Cloudflare adapter remains catalog-only. No employee or financial endpoints are exposed.
 
 See docs/architecture.md.
 
@@ -29,3 +29,42 @@ disabled. This does not synchronize the browser preview with PostgreSQL.
 
 Run isolated PostgreSQL tests with Node 22+ in database/tests using
 `npm ci && npm test`. PGlite runs the migrations in memory without credentials.
+
+## Local module integration
+
+Apply migration 004 after 003. Use an isolated development database only.
+Compose uses a privileged development account and a private network without
+TLS. Do not connect this setup to Neon or expose it publicly. Production
+still requires identity login, session lifecycle, TLS, least-privilege
+database roles, connection pooling and request limits.
+
+For a disposable test organization run this once in a private psql terminal
+connected to the local workspace database. It prints a 15-minute edit token.
+Use false instead of true for read-only access. Never share or log the token.
+
+```sql
+WITH org AS (
+ INSERT INTO workspace_core.organization(name) VALUES ('Local demo') RETURNING id
+), secret AS MATERIALIZED (
+ SELECT replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') AS token
+), issued AS (
+ INSERT INTO workspace_core.module_session
+ SELECT sha256(convert_to(token,'UTF8')), id, gen_random_uuid(), true,
+        now()+interval '15 minutes' FROM org CROSS JOIN secret RETURNING actor_id
+)
+SELECT token FROM secret CROSS JOIN issued;
+```
+
+Enter the token at localhost:3000. The browser keeps it in memory until
+reload or exit. Exit clears the local session only. For early revocation
+delete the corresponding module_session row. GET and PUT /api/modules proxy
+to native /modules. Writes use the revision returned by GET. All writers must
+use this API for conflict detection and audit. If Finance is inactive,
+reactivate it before disconnecting its existing attendance integration.
+
+For the HTTP integration test use disposable local PostgreSQL with migrations
+001–004 applied, workspace user/database, port 55433 (or TEST_PORT), and
+POSTGRES_PASSWORD. Start the native API with MODULE_DB_HOST=127.0.0.1,
+MODULE_DB_PORT matching TEST_PORT and MODULE_DB_PASSWORD matching the DB
+password. Start Next on port 3000. In database/tests run npm ci and
+node integration.mjs. The test creates fixture organizations and audit rows.

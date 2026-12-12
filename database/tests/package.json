@@ -6,6 +6,7 @@
     "test": "node --test registry.test.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3"
+    "@electric-sql/pglite": "^0.6.3",
+    "pg": "^8.23.1"
   }
 }
