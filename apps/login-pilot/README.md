@@ -1,33 +1,27 @@
-# HR login pilot
+# JOJO Workspace on Cloudflare
 
-This isolated Cloudflare Worker offers a temporary interactive preview with read-only database access. It has
-no native account privileges. It accepts a high-entropy access code until
-21 December 2026 23:59 WIB. The signed HttpOnly cookie lasts 30 minutes.
-Logout clears this browser cookie. Rotate SESSION_KEY to revoke all sessions.
+The existing hostname now serves the internal application. The old pilot
+cookie, access codes and in-memory fixtures are not accepted. Activation
+and sign-in use workspace_core.account and account_session. The Worker web
+password verifier uses bcrypt over a server-side HMAC in web_hash.
+The native Argon2 verifier remains independent. Web activation does not set
+a native password. Disable the account to revoke access across both runtimes.
 
-The pilot displays
-clearly labelled synthetic fixtures if the optional dedicated read-only
-PILOT_DATABASE_URL is unavailable. Do not connect this pilot to real HR data.
-The isolated pilot schema on the production branch jojo_login_pilot and restricted jojo_pilot_reader
-role must exist before applying pilot.sql once.
+Use a dedicated LOGIN role jojo_web with no table grants. Apply schema.sql
+in a database with the core migrations and JOJO adapters. pgcrypto must
+be installed in workspace_core. In the same transaction as the generated
+function, revoke public execution and grant only schema usage and execution
+of workspace_core.web_call(text,text) to jojo_web. Run node gateway.mjs
+to generate this function from the Rust SQL fragments. Rebuild it after
+any changes to those fragments. Keep WEB_DATABASE_URL and WEB_PEPPER in
+Worker secrets. Rotating WEB_PEPPER requires resetting web credentials.
 
-Configure SESSION_KEY with 32 random bytes encoded as hex. LOGIN_DIGEST is
-the SHA-256 hex digest of the lowercase pilot email, a vertical bar and a
-random 144-bit or longer access code. Store both as Worker secrets. Do not
-use human passwords, commit credentials or reuse production secrets.
+For enrollment, provision a disabled account. Store the SHA-256 hex digest
+of a random one-time code with at least 192 bits of entropy in invite_digest
+and set invite_until. Deliver the code only to the verified account email.
+Activation consumes the invitation and issues a 30-minute server session.
+No public sign-up is available.
 
-Run npm ci and npm test for form, cookie, escaping and origin checks.
-
-Run npm run build before uploading worker.mjs and assets.mjs together.
-The build packages the shared Admin component and workspace stylesheet.
-The root path opens HR and /recruitment opens the candidate board.
-All business edits use in-memory simulation and reset on reload. Never enter real
-employee or applicant information in this preview.
-
-Administration toggles the eight modules. Only this non-sensitive selection
-persists in localStorage across reloads. The role switch simulates a second
-reviewer inside the work boards and never issues a native account session.
-
-An optional PERSONAL_PILOT_DIGEST holds a separate email/code digest using
-the same encoding as LOGIN_DIGEST. Both grant only simulation access and
-share the pilot expiry date. Do not reuse any internal password here.
+Run npm ci and npm test. Deploy worker.mjs and generated assets.mjs together.
+GET /health checks the database function. Use /activate for enrollment,
+then / or /recruitment. Administration writes organization-wide settings.

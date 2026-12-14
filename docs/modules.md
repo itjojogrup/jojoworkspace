@@ -1,7 +1,7 @@
 # Integrasi JOJO Workspace
 
 Pemilik organisasi memilih modul di Administration. Data pengaturan internal
-terikat pada organisasi. Pilot menggunakan pilihan browser dan data simulasi.
+terikat pada organisasi. Aplikasi web menyimpan pilihan modul dan data operasional di Neon.
 Mematikan modul tidak menghapus data. Menu Administration tetap tersedia
 walaupun semua modul dimatikan.
 

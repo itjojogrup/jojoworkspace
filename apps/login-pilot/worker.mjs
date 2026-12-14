@@ -6,16 +6,10 @@ const hex = (buf) =>
   );
 const digest = async (str) =>
   hex(await crypto.subtle.digest("SHA-256", enc.encode(str)));
-const equal = (a, b) => {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-};
 async function sign(env, str) {
   const key = await crypto.subtle.importKey(
     "raw",
-    enc.encode(env.SESSION_KEY),
+    enc.encode(env.WEB_PEPPER),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -30,7 +24,7 @@ const esc = (s) =>
     .replaceAll('"', "&quot;");
 function page(body, status = 200, headers = {}) {
   return new Response(
-    `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JOJO Workspace · Uji HR</title>
+    `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JOJO Workspace · Internal</title>
 <style>${css} .notice{background:#fff1f2;color:#981720;padding:10px 14px;border-radius:9px;margin-bottom:24px}</style><body>${body}</body></html>`,
     {
       status,
@@ -38,7 +32,7 @@ function page(body, status = 200, headers = {}) {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "private, no-store",
         "content-security-policy":
-          "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+          "default-src 'none'; connect-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         "referrer-policy": "same-origin",
         "x-content-type-options": "nosniff",
         ...headers,
@@ -46,154 +40,235 @@ function page(body, status = 200, headers = {}) {
     },
   );
 }
-function login(error = "", recruitment = false) {
+function login(
+  error = "",
+  recruitment = false,
+  activate = false,
+  status = 200,
+) {
   return page(
     `<main class="signin"><div class="welcome"><div class="spark" aria-hidden="true"></div><div><h1>Halo,<br/>Tim JOJO! <span>👋</span></h1><p>Kelola karyawan, rekrutmen, dan operasional dalam satu ruang kerja.</p></div><small>© 2026 JOJO Group</small></div>
 <div class="entry"><div class="wordmark">JOJO Workspace</div>
-<div class="credentials"><h2>Selamat datang!</h2><p>Masuk ke Workspace untuk mencoba ${recruitment ? "Recruitment" : "Human Resources"}. Gunakan kode uji, bukan kata sandi kantor.</p>
+
+<div class="credentials"><h2>${activate ? "Aktivasi akun" : "Selamat datang!"}</h2><p>${activate ? "Gunakan kode sekali pakai dari email dan buat kata sandi baru." : "Masuk ke " + (recruitment ? "Recruitment" : "JOJO Workspace") + " dengan akun perusahaan."}</p>
 ${error ? '<div role="alert">' + esc(error) + "</div>" : ""}
-<form id="login" action="/login" method="post"><input type="hidden" name="view" value="${recruitment ? "recruitment" : "hr"}">
-<input type="email" name="email" placeholder="Email uji" aria-label="Email uji" autocomplete="username" required>
-<input type="password" placeholder="Kode akses uji" aria-label="Kode akses uji" name="code" autocomplete="current-password" required maxlength="80">
-<button>Masuk</button></form>
-<a href="${recruitment ? "/" : "/recruitment"}">Buka ${recruitment ? "Human Resources" : "Recruitment"}</a>
-<details><summary>Butuh kode akses?</summary>Hubungi administrator JOJO untuk mendapatkan email dan kode uji. Sesi berlaku 30 menit.</details></div></div></main>`,
-    error ? 401 : 200,
+<form id="login" action="${activate ? "/activate" : "/login"}" method="post">
+<input type="hidden" name="view" value="${recruitment ? "recruitment" : "hr"}">
+<input type="email" name="email" placeholder="Email kerja" aria-label="Email kerja" autocomplete="username" required maxlength="254">
+${activate ? '<input name="invite" autocomplete="one-time-code" placeholder="Kode aktivasi" aria-label="Kode aktivasi" required maxlength="100">' : ""}
+<input type="password" name="password" placeholder="${activate ? "Kata sandi baru · minimal 12 karakter" : "Kata sandi"}" aria-label="Kata sandi" autocomplete="${activate ? "new-password" : "current-password"}" required minlength="12" maxlength="128">
+${activate ? '<input type="password" name="confirm" autocomplete="new-password" placeholder="Ulangi kata sandi" aria-label="Ulangi kata sandi" required minlength="12" maxlength="128">' : ""}
+<button>${activate ? "Aktifkan dan masuk" : "Masuk"}</button></form>
+<a href="${activate ? (recruitment ? "/recruitment" : "/") : "/activate" + (recruitment ? "?view=recruitment" : "")}">${activate ? "Kembali ke login" : "Aktivasi akun pertama kali"}</a>
+</div></div></main>`,
+    status,
   );
 }
-async function dashboard(env) {
-  const [employees] = await Promise.allSettled([
-    (async () => {
-      if (!env.PILOT_DATABASE_URL || /redacted/i.test(env.PILOT_DATABASE_URL))
-        throw Error();
-      const res = await fetch(
-        "https://api.c-5.ap-southeast-1.aws.neon.tech/sql",
-        {
-          method: "POST",
-          redirect: "manual",
-          headers: {
-            "Neon-Connection-String": env.PILOT_DATABASE_URL,
-            "Content-Type": "application/json",
-            "Neon-Array-Mode": "false",
-          },
-          body: JSON.stringify({
-            query:
-              "SELECT code,name,job,location FROM jojo_login_pilot.directory ORDER BY code LIMIT 20",
-            params: [],
-          }),
-          signal: AbortSignal.timeout(7000),
-        },
-      );
-      if (!res.ok) throw Error();
-      const { rows } = await res.json();
-      if (!Array.isArray(rows)) throw Error();
-      return rows;
-    })(),
-  ]);
-  const rows = employees.value ?? [
+async function call(env, hash, input) {
+  const response = await fetch(
+    "https://api.c-5.ap-southeast-1.aws.neon.tech/sql",
     {
-      code: "UJI-001",
-      name: "Ayu Contoh",
-      job: "Supervisor",
-      location: "Outlet Uji A",
+      method: "POST",
+      redirect: "manual",
+      headers: {
+        "Neon-Connection-String": env.WEB_DATABASE_URL,
+        "Content-Type": "application/json",
+        "Neon-Array-Mode": "false",
+        "Neon-Raw-Text-Output": "false",
+      },
+      body: JSON.stringify({
+        query: "SELECT workspace_core.web_call($1::text,$2::text) AS result",
+        params: [hash, JSON.stringify(input)],
+      }),
+      signal: AbortSignal.timeout(12000),
     },
-    {
-      code: "UJI-002",
-      name: "Bima Contoh",
-      job: "Kasir",
-      location: "Outlet Uji A",
-    },
-    {
-      code: "UJI-003",
-      name: "Citra Contoh",
-      job: "Staf Outlet",
-      location: "Outlet Uji B",
-    },
-  ];
-  return page(
-    `<div id="preview" data-rows="${esc(JSON.stringify(rows))}" data-source="${employees.value ? "Direktori uji Neon" : "Direktori contoh lokal"}"></div><noscript>Aktifkan JavaScript untuk membuka simulasi.</noscript><script src="/app.js"></script>`,
   );
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(
+      err.code === "23505"
+        ? "duplicate"
+        : /^(22|23)/.test(err.code)
+          ? "invalid"
+          : "offline",
+    );
+  }
+  const rows = (await response.json()).rows;
+  if (!Array.isArray(rows)) throw Error("offline");
+  return rows.length ? JSON.parse(rows[0].result) : null;
 }
-function redirect(value, age, recruitment = false) {
+const api = (value, status = 200) =>
+  Response.json(value, {
+    status,
+    headers: { "cache-control": "private, no-store" },
+  });
+function redirect(token = "", rec = false) {
   return new Response(null, {
     status: 303,
     headers: {
-      location: recruitment ? "/recruitment" : "/",
+      location: rec ? "/recruitment" : "/",
       "cache-control": "no-store",
       "set-cookie":
-        "__Host-jojo=" +
-        value +
-        "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=" +
-        age,
+        "__Host-work=" +
+        token +
+        "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=" +
+        (token ? 1800 : 0),
     },
   });
 }
+const requirements = {
+  read: "",
+  recruitment_read: "",
+  brand: "code name",
+  company: "name brand",
+  location: "name zone brand",
+  division: "name",
+  position: "name division",
+  reason: "name",
+  create: "name code join company location position",
+  edit: "name id reason revision company location position",
+  exit: "id revision exitDate exitReason",
+  job: "name location position employment description count",
+  stage: "id from to reason",
+  work_list: "module",
+  work_create: "module kind title scope due",
+  work_edit: "module kind title scope due id revision",
+  work_move: "module id revision to",
+};
+function valid(x) {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return false;
+  if (x.action === "toggle")
+    return (
+      typeof x.enabled === "boolean" &&
+      typeof x.module === "string" &&
+      /^\d+$/.test(x.revision)
+    );
+  if (
+    typeof x.action !== "string" ||
+    !Object.hasOwn(requirements, x.action) ||
+    !Object.values(x).every(
+      (v) => typeof v === "string" && v.length <= 4096 && !v.includes("\0"),
+    )
+  )
+    return false;
+  if (
+    ["page", "appPage"].some(
+      (k) => k in x && (!/^\d+$/.test(x[k]) || +x[k] > 100000),
+    )
+  )
+    return false;
+  return requirements[x.action].split(" ").every((k) => !k || x[k]?.trim());
+}
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url);
-    if (url.protocol !== "https:")
-      return Response.redirect("https://" + url.host + "/", 301);
-    if ((!env.LOGIN_DIGEST && !env.PERSONAL_PILOT_DIGEST) || !env.SESSION_KEY)
-      return page("Konfigurasi belum lengkap.", 503);
-    if (Date.now() >= Date.parse("2026-12-21T17:00:00Z"))
-      return page("Masa uji berakhir.", 410);
-    if (req.method === "POST") {
-      if (req.headers.get("origin") !== url.origin)
-        return page(
-          'Permintaan ditolak. <a href="/">Buka ulang halaman login</a> dan coba lagi.',
-          403,
-        );
-      if (url.pathname === "/logout") return redirect("", 0);
-      if (
-        url.pathname !== "/login" ||
-        !req.headers
-          .get("content-type")
-          ?.startsWith("application/x-www-form-urlencoded") ||
-        Number(req.headers.get("content-length") || 9999) > 1024
-      )
-        return page("Permintaan tidak valid.", 400);
-      const form = new URLSearchParams(await req.text());
-      const recruitment = form.get("view") === "recruitment";
-      const d = await digest(
-        (form.get("email") || "").trim().toLowerCase() +
-          "|" +
-          (form.get("code") || "").trim(),
+    const url = new URL(req.url),
+      path = url.pathname,
+      rec =
+        path === "/recruitment" ||
+        url.searchParams.get("view") === "recruitment";
+    if (url.protocol !== "https:") return new Response(null, { status: 400 });
+    try {
+      if (!env.WEB_DATABASE_URL || !env.WEB_PEPPER) throw Error("offline");
+      const token = req.headers
+        .get("cookie")
+        ?.match(/(?:^|; *)__Host-work=([a-f0-9]{64})(?:;|$)/)?.[1];
+      const hash = token ? await digest(token) : "";
+      if (req.method === "POST") {
+        if (req.headers.get("origin") !== url.origin) return api(null, 403);
+        if (path === "/logout") {
+          if (hash) await call(env, hash, { action: "logout" });
+          return redirect();
+        }
+        if (Number(req.headers.get("content-length") || 99999) > 16384)
+          return api(null, 413);
+        const type = req.headers.get("content-type") || "";
+        if (path === "/api/admin") {
+          if (!hash) return api(null, 401);
+          if (!type.startsWith("application/json")) return api(null, 415);
+          const body = await req.json().catch(() => null);
+          if (!valid(body)) return api(null, 400);
+          const result = await call(env, hash, body);
+          if (result) return api(result);
+          return api(
+            null,
+            (await call(env, hash, { action: "session" })) ? 403 : 401,
+          );
+        }
+        const activate = path === "/activate";
+        if (
+          (!activate && path !== "/login") ||
+          !type.startsWith("application/x-www-form-urlencoded")
+        )
+          return api(null, 400);
+        const form = new URLSearchParams(await req.text()),
+          email = (form.get("email") || "").trim().toLowerCase(),
+          password = form.get("password") || "",
+          invite = (form.get("invite") || "").trim(),
+          recruit = form.get("view") === "recruitment";
+        if (
+          !email ||
+          email.length > 254 ||
+          password.length < 12 ||
+          password.length > 128 ||
+          (activate &&
+            (!invite ||
+              invite === password ||
+              password !== form.get("confirm")))
+        )
+          return login(
+            "Periksa email dan kata sandi. Gunakan minimal 12 karakter.",
+            recruit,
+            activate,
+            400,
+          );
+        const fresh = hex(crypto.getRandomValues(new Uint8Array(32)));
+        const result = await call(env, await digest(fresh), {
+          action: activate ? "activate" : "login",
+          email,
+          proof: await sign(env, JSON.stringify([email, password])),
+          invite: activate ? await digest(invite) : "",
+        });
+        if (!result)
+          return login(
+            activate
+              ? "Kode tidak berlaku atau akun sudah aktif."
+              : "Periksa akun dan kata sandi. Setelah lima kesalahan, tunggu 15 menit.",
+            recruit,
+            activate,
+            401,
+          );
+        return redirect(fresh, recruit);
+      }
+      if (req.method !== "GET") return api(null, 405);
+      if (path === "/health")
+        return api(await call(env, "", { action: "health" }));
+      if (path === "/app.js")
+        return new Response(js, {
+          headers: {
+            "content-type": "application/javascript; charset=utf-8",
+            "cache-control": "private, no-store",
+            "x-content-type-options": "nosniff",
+          },
+        });
+      if (!["/", "/recruitment", "/activate"].includes(path))
+        return api(null, 404);
+      const profile = hash
+        ? await call(env, hash, { action: "session" })
+        : null;
+      if (!profile) return login("", rec, path === "/activate");
+      return page(
+        `<div id="preview" data-profile="${esc(JSON.stringify(profile))}"></div><script src="/app.js"></script>`,
       );
-      const shared = equal(d, env.LOGIN_DIGEST || "");
-      const personal = equal(d, env.PERSONAL_PILOT_DIGEST || "");
-      if (!shared && !personal)
-        return login("Email atau kode akses tidak sesuai.", recruitment);
-      const session = Date.now() + 1800000 + "." + crypto.randomUUID();
-      return redirect(
-        session + "." + (await sign(env, session)),
-        1800,
-        recruitment,
+    } catch (e) {
+      if (path === "/api/admin" || path === "/health")
+        return api(
+          null,
+          e.message === "duplicate" ? 409 : e.message === "invalid" ? 400 : 503,
+        );
+      return page(
+        '<main>Layanan akun belum tersedia. <a href="/">Coba lagi</a></main>',
+        503,
       );
     }
-    if (
-      req.method !== "GET" ||
-      !["/", "/recruitment", "/app.js"].includes(url.pathname)
-    )
-      return page("Halaman tidak ditemukan.", 404);
-    const m = req.headers
-      .get("cookie")
-      ?.match(
-        /(?:^|; *)__Host-jojo=(\d{13}\.[a-f0-9-]{36})\.([0-9a-f]{64})(?:;|$)/,
-      );
-    if (
-      !m ||
-      Number(m[1].slice(0, 13)) <= Date.now() ||
-      !equal(await sign(env, m[1]), m[2])
-    )
-      return login("", url.pathname === "/recruitment");
-    if (url.pathname === "/app.js")
-      return new Response(js, {
-        headers: {
-          "content-type": "application/javascript; charset=utf-8",
-          "cache-control": "private, no-store",
-          "x-content-type-options": "nosniff",
-        },
-      });
-    return dashboard(env);
   },
 };

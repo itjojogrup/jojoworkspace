@@ -118,7 +118,7 @@ authorized test role to exercise synthetic records in a rolled-back block.
 ## Private HR administration
 
 Apply database/adapters/hr_admin.sql once after core migrations and both
-JOJO adapters. Keep the public login pilot isolated from this database.
+JOJO adapters. The internal Worker uses the restricted web_call function.
 Enable hr for the organization and sign in as owner or hr. Open Human Resources or Recruitment in the sidebar.
 An owner can create master records including exit reasons. For imported
 records map the intended brands, companies and divisions to the organization
@@ -144,5 +144,4 @@ The test leaves synthetic organizations, accounts and business records behind.
 
 Apply migration 006 after 005 for the work boards. See
 [the module map](docs/modules.md) for current boundaries and acceptance checks.
-The pilot and the authenticated workspace share UI components. Their settings,
-sessions and business data are separate.
+The Worker shares accounts, module settings and business data with the authenticated workspace. See [web activation](apps/login-pilot/README.md).

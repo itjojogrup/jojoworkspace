@@ -1,73 +1,109 @@
-import worker from "./worker.mjs";
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
-const code = randomUUID(),
-  email = "test@example.invalid";
-const env = {
-  LOGIN_DIGEST: createHash("sha256")
-    .update(email + "|" + code)
-    .digest("hex"),
-  SESSION_KEY: randomUUID(),
-  PILOT_DATABASE_URL: "fixture",
-  API: { fetch: async () => Response.json(Array(8).fill({})) },
+import worker from "./worker.mjs";
+const origin = "https://workspace.example",
+  env = { WEB_PEPPER: crypto.randomUUID(), WEB_DATABASE_URL: "test" };
+let session, proof;
+const email = "owner@example.invalid",
+  password = crypto.randomUUID(),
+  invite = crypto.randomUUID();
+globalThis.fetch = async (url, init) => {
+  const {
+    params: [hash, json],
+  } = JSON.parse(init.body);
+  assert(!json.includes(password));
+  assert(!json.includes(invite));
+  const x = JSON.parse(json);
+  const result = (value) =>
+    Response.json({ rows: value ? [{ result: JSON.stringify(value) }] : [] });
+  if (
+    x.action === "activate" &&
+    !proof &&
+    x.email === email &&
+    x.invite.length === 64
+  ) {
+    session = hash;
+    proof = x.proof;
+    return result({ ok: true });
+  }
+  if (x.action === "login" && proof && x.proof === proof) {
+    session = hash;
+    return result({ ok: true });
+  }
+  if (!session || session !== hash) return result();
+  if (x.action === "logout") {
+    session = null;
+    return result({ ok: true });
+  }
+  if (x.action === "session")
+    return result({
+      organization: "Test <b>",
+      role: "owner",
+      revision: "1",
+      active: ["hr"],
+    });
+  if (x.action === "read") return result({ staff: [] });
+  return result();
 };
-const origin = "https://localhost";
-const login = (value, host = origin, user = email) =>
-  worker.fetch(
-    new Request(origin + "/login", {
+const get = (path, cookie = "") =>
+  worker.fetch(new Request(origin + path, { headers: { cookie } }), env);
+const post = (path, data, cookie = "", host = origin) => {
+  const json = path === "/api/admin",
+    body = json ? JSON.stringify(data) : new URLSearchParams(data).toString();
+  return worker.fetch(
+    new Request(origin + path, {
       method: "POST",
-      headers: { origin: host, "content-length": "100" },
-      body: new URLSearchParams({ email: user, code: value }),
+      body,
+      headers: {
+        origin: host,
+        cookie,
+        "content-type": json
+          ? "application/json"
+          : "application/x-www-form-urlencoded",
+        "content-length": String(body.length),
+      },
     }),
     env,
   );
-const get = (cookie) =>
-  worker.fetch(new Request(origin, { headers: { cookie } }), env);
-globalThis.fetch = async () =>
-  Response.json({
-    rows: [{ name: "Test <b>", job: "QA", code: "UJI", location: "A" }],
-  });
-assert.match(await (await get("")).text(), /Masuk ke Workspace/);
-// A no-referrer document can send Origin: null on a browser form POST.
-assert.equal((await get("")).headers.get("referrer-policy"), "same-origin");
-assert.equal((await login(code, "null")).status, 403);
-assert.equal((await login("wrong")).status, 401);
-assert.equal((await login(code, "https://another.invalid")).status, 403);
-const personal = randomUUID();
-const second = "personal@example.invalid";
-env.PERSONAL_PILOT_DIGEST = createHash("sha256")
-  .update(second + "|" + personal)
-  .digest("hex");
-assert.equal((await login(personal)).status, 401);
-assert.equal((await login(code, origin, second)).status, 401);
-const personalLogin = await login(personal, origin, second.toUpperCase());
-assert.equal(personalLogin.status, 303);
+};
 assert.match(
-  await (
-    await get(personalLogin.headers.get("set-cookie").split(";")[0])
-  ).text(),
-  /id="preview"/,
+  await (await get("/", "__Host-jojo=old")).text(),
+  /Aktivasi akun pertama kali/,
 );
-const res = await login(code);
-assert.equal(res.status, 303);
-const cookie = res.headers.get("set-cookie").split(";")[0];
-assert.match(await (await get(cookie)).text(), /Test &lt;b&gt;/);
-assert.match(await (await get(cookie + "1")).text(), /Masuk ke Workspace/);
-const exit = await worker.fetch(
-  new Request(origin + "/logout", {
-    method: "POST",
-    headers: { origin, cookie },
-  }),
-  env,
+assert.match(await (await get("/activate")).text(), /Kode aktivasi/);
+assert.equal((await post("/login", { email, code: invite })).status, 400);
+const form = {
+  email,
+  password,
+  invite,
+  confirm: password,
+  view: "recruitment",
+};
+assert.equal((await post("/activate", form, "", "null")).status, 403);
+assert.equal(
+  (await post("/activate", { ...form, confirm: "wrong" })).status,
+  400,
 );
-assert.match(exit.headers.get("set-cookie"), /Max-Age=0/);
-assert.match(await (await get(cookie)).text(), /id="preview"/);
-const script = (cookie) =>
-  worker.fetch(new Request(origin + "/app.js", { headers: { cookie } }), env);
-assert.match((await script("")).headers.get("content-type"), /text\/html/);
-assert.match(await (await script(cookie)).text(), /Recruitment/);
-assert.match(
-  await (await worker.fetch(new Request(origin + "/recruitment"), env)).text(),
-  /name="view" value="recruitment"/,
+const activated = await post("/activate", form);
+assert.equal(activated.status, 303);
+assert.equal(activated.headers.get("location"), "/recruitment");
+const cookie = activated.headers.get("set-cookie").split(";")[0];
+assert.match(await (await get("/", cookie)).text(), /Test &lt;b&gt;/);
+assert.equal((await post("/activate", form)).status, 401);
+assert.equal((await post("/api/admin", { action: "read" })).status, 401);
+assert.equal(
+  (await post("/api/admin", { action: "login" }, cookie)).status,
+  400,
 );
-console.log("Pilot tests passed");
+assert.equal(
+  (await post("/api/admin", { action: "read" }, cookie)).status,
+  200,
+);
+assert.equal((await post("/logout", {}, cookie)).status, 303);
+assert.equal(
+  (await post("/api/admin", { action: "read" }, cookie)).status,
+  401,
+);
+assert.equal((await post("/login", { email, password })).status, 303);
+console.log(
+  "Workspace login, activation, legacy denial and session checks passed",
+);
