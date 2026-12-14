@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod domain;
 pub mod workflow;
 use serde::{Deserialize, Serialize};

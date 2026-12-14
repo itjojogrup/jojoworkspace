@@ -1,0 +1,20 @@
+SELECT jsonb_build_object(
+ 'brands',coalesce((SELECT jsonb_agg(b ORDER BY name) FROM brands b),'[]'),
+ 'companies',coalesce((SELECT jsonb_agg(c ORDER BY name) FROM companies c),'[]'),
+ 'locations',coalesce((SELECT jsonb_agg(l ORDER BY name) FROM locations l),'[]'),
+ 'divisions',coalesce((SELECT jsonb_agg(dv ORDER BY name) FROM divisions dv),'[]'),
+ 'positions',coalesce((SELECT jsonb_agg(p ORDER BY name) FROM positions p),'[]'),
+ 'zones',coalesce((SELECT jsonb_agg(timezone_name ORDER BY timezone_name) FROM jojo_workspace_dev.workspace_timezones WHERE is_active=1),'[]'),
+ 'reasons',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY name) FROM reasons),'[]'),
+ 'staff',coalesce((SELECT jsonb_agg(v ORDER BY v.name,v.id) FROM (
+   SELECT * FROM staff WHERE strpos(lower(concat_ws(' ',name,code)),lower(coalesce(d->>'query','')))>0
+   ORDER BY name,id LIMIT 51 OFFSET coalesce((d->>'page')::int,0)*50) v),'[]'),
+ 'recruitment',EXISTS(SELECT FROM recruiting),
+ 'canRecruit',EXISTS(SELECT FROM recruiter),
+ 'jobs',coalesce((SELECT jsonb_agg(j ORDER BY title) FROM jobs j),'[]'),
+ 'applications',coalesce((SELECT jsonb_agg(v) FROM (
+   SELECT a.id::text id,a.full_name name,j.title,a.stage,h.link_state,h.offer_status
+   FROM jobs j JOIN jojo_recruitment_dev.applications a ON a.job_id=j.id::bigint
+   JOIN jojo_workspace_dev.v_recruitment_handoff h ON h.external_application_id=a.id
+   ORDER BY a.id DESC LIMIT 51 OFFSET coalesce((d->>'appPage')::int,0)*50) v),'[]')
+)::text AS payload FROM auth CROSS JOIN input

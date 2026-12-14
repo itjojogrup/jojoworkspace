@@ -1,0 +1,78 @@
+// Only constant SQL fragments are combined. All form values use $2.
+use serde_json::Value;
+
+pub fn statement(data: &Value) -> Option<String> {
+    let action = data.get("action")?.as_str()?;
+    let scope = include_str!("scope.sql");
+    let text = |key: &str| max_text(data.get(key));
+    let has = |key: &str| text(key).is_some();
+    let valid = |keys: &[&str]| keys.iter().all(|k| has(k));
+    if !data.as_object()?.values().all(|v| {
+        v.as_str()
+            .is_some_and(|s| s.len() <= 4096 && !s.contains('\0'))
+    }) {
+        return None;
+    }
+    if action == "read" {
+        for key in ["page", "appPage"] {
+            if let Some(page) = data.get(key) {
+                if page.as_str()?.parse::<u32>().ok()? > 100000 {
+                    return None;
+                }
+            }
+        }
+        return Some(format!("{scope} {}", include_str!("read.sql")));
+    }
+    let placement = valid(&["company", "location", "position"]);
+    let op=match action{
+ "brand" if valid(&["code","name"])=>"
+ added AS (INSERT INTO jojo_workspace_dev.brands(code,name) SELECT upper(trim(d->>'code')),trim(d->>'name') FROM input,auth RETURNING id),
+ changed AS (INSERT INTO workspace_core.hr_brand SELECT id,org FROM added,auth RETURNING brand_id AS id)",
+ "company" if valid(&["brand","name"])=>"
+ added AS (INSERT INTO jojo_workspace_dev.companies(brand_id,name) SELECT id,trim(d->>'name') FROM input,brands WHERE id=(d->>'brand')::int RETURNING id),
+ changed AS (INSERT INTO workspace_core.hr_company SELECT id,org FROM added,auth RETURNING company_id AS id)",
+ "location" if valid(&["brand","name","zone"])=>"
+ changed AS (INSERT INTO jojo_workspace_dev.locations(brand_id,name,timezone_name,timezone_verified)
+ SELECT id,trim(d->>'name'),timezone_name,1 FROM input,brands,jojo_workspace_dev.workspace_timezones
+ WHERE id=(d->>'brand')::int AND timezone_name=d->>'zone' AND is_active=1 RETURNING id)",
+ "division" if has("name")=>"
+ added AS (INSERT INTO jojo_workspace_dev.divisions(name) SELECT trim(d->>'name') FROM input,auth RETURNING id),
+ changed AS (INSERT INTO workspace_core.hr_division SELECT id,org FROM added,auth RETURNING division_id AS id)",
+ "position" if valid(&["division","name"])=>"
+ changed AS (INSERT INTO jojo_workspace_dev.positions(division_id,name) SELECT id,trim(d->>'name') FROM input,divisions WHERE id=(d->>'division')::int RETURNING id)",
+ "reason" if has("name")=>"
+ changed AS (INSERT INTO jojo_workspace_dev.exit_reasons(name) SELECT trim(d->>'name') FROM input,principal WHERE role_code='owner' AND enabled RETURNING id)",
+ "create" if placement && valid(&["name","code","join"])=>"
+ changed AS (INSERT INTO jojo_workspace_dev.employees(employee_code,full_name,join_date,brand_id,company_id,location_id,position_id)
+ SELECT trim(d->>'code'),trim(d->>'name'),(d->>'join')::date,brand_id,company_id,location_id,position_id FROM destination,input RETURNING id)",
+ "edit" if placement && valid(&["name","reason","id","revision"])=>"
+ changed AS (UPDATE jojo_workspace_dev.employees e SET full_name=trim(d->>'name'),brand_id=t.brand_id,company_id=t.company_id,location_id=t.location_id,position_id=t.position_id,updated_at=now()
+ FROM destination t,staff s,input WHERE e.id=s.id AND e.id=(d->>'id')::int AND e.is_active=1 AND e.xmin::text=d->>'revision' RETURNING e.id)",
+ "exit" if valid(&["id","revision","exitDate","exitReason"])=>"
+ changed AS (UPDATE jojo_workspace_dev.employees e SET is_active=0,exit_date=(d->>'exitDate')::date,exit_reason_id=r.id,updated_at=now()
+ FROM staff s,input,reasons r WHERE e.id=s.id AND e.id=(d->>'id')::int AND e.is_active=1 AND e.xmin::text=d->>'revision' AND r.id=(d->>'exitReason')::int
+ AND (e.join_date IS NULL OR e.join_date<=(d->>'exitDate')::date) AND (d->>'exitDate')::date<=(now() at time zone 'Asia/Jakarta')::date RETURNING e.id)",
+ "job" if valid(&["name","location","position","employment","description","count"]) && (1..=10000).contains(&text("count")?.parse::<i32>().ok()?)=>"
+ added AS (INSERT INTO jojo_recruitment_dev.jobs(title,brand,location,employment,description,created_by)
+ SELECT trim(d->>'name'),b.name,l.name,d->>'employment',d->>'description',r.id FROM locations l JOIN brands b ON b.id=l.brand_id,recruiter r,input,positions p
+ WHERE l.id=(d->>'location')::int AND p.id=(d->>'position')::int RETURNING id),
+ changed AS (INSERT INTO jojo_workspace_dev.recruitment_job_targets(job_id,location_id,position_id,headcount)
+ SELECT id,(d->>'location')::int,(d->>'position')::int,(d->>'count')::int FROM added,input RETURNING job_id AS id)",
+ "stage" if valid(&["id","from","to","reason"]) && matches!((text("from")?,text("to")?),("Applied","Screening")|("Screening","Interview")|("Interview","Offering")|("Applied"|"Screening"|"Interview","Rejected"))=>"
+ advanced AS (UPDATE jojo_recruitment_dev.applications a SET stage=d->>'to' FROM jobs j,input,recruiter r
+ WHERE a.id=(d->>'id')::bigint AND a.job_id=j.id::bigint AND a.stage=d->>'from' RETURNING a.id,r.id recruiter_id),
+ changed AS (INSERT INTO jojo_recruitment_dev.stage_events(application_id,recruiter_id,from_stage,to_stage,reason)
+ SELECT id,recruiter_id,d->>'from',d->>'to',d->>'reason' FROM advanced,input RETURNING application_id AS id)",
+ _=>return None};
+    Some(format!("{scope}, {op}, logged AS (
+ INSERT INTO workspace_core.hr_event(organization_id,actor_id,action,entity_id,reason,previous_placement,new_placement)
+ SELECT org,actor,d->>'action',c.id,CASE WHEN d->>'action' IN ('stage','edit') THEN d->>'reason' END,
+ CASE WHEN d->>'action' IN ('edit','exit') THEN jsonb_build_object('company',s.company_id,'position',s.position_id,'location',s.location_id) END,
+ CASE WHEN d->>'action' IN ('edit','create') THEN jsonb_build_object('company',d->>'company','position',d->>'position','location',d->>'location') END
+ FROM changed c CROSS JOIN input CROSS JOIN auth LEFT JOIN staff s ON s.id=c.id AND d->>'action' IN ('edit','exit')
+ RETURNING entity_id)
+ SELECT jsonb_build_object('id',entity_id::text)::text AS payload FROM logged"))
+}
+fn max_text(v: Option<&Value>) -> Option<&str> {
+    v?.as_str().map(str::trim).filter(|s| !s.is_empty())
+}

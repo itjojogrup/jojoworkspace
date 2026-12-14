@@ -1,4 +1,5 @@
 "use client";
+import Admin from "./admin";
 import Directory from "./directory";
 import { useEffect, useState } from "react";
 import {
@@ -154,9 +155,11 @@ export default function Page() {
       if (confirmed) save(confirmed);
     }
   }
+  const [manageHR, manage] = useState(false);
   const canRead =
     session && ["owner", "hr"].includes(session.role) && active.includes("hr");
   const viewing = canRead && directory;
+  const managing = canRead && manageHR;
   if (!ready) return <main>Memuat pengaturan…</main>;
   return (
     <div className="shell">
@@ -173,22 +176,36 @@ export default function Page() {
               <p key={id}>{name}</p>
             ))}
           <p className="selected">
-            {viewing ? "Direktori karyawan" : "Module settings"}
+            {managing
+              ? "Kelola HR"
+              : viewing
+                ? "Direktori karyawan"
+                : "Module settings"}
           </p>
         </nav>
       </aside>
       <main>
         <header>
-          <small>{viewing ? "HR / KARYAWAN" : "SETTINGS / MODULES"}</small>
-          <h1>{viewing ? "Karyawan" : "Pengaturan modul"}</h1>
+          <small>
+            {managing
+              ? "HR / ADMINISTRASI"
+              : viewing
+                ? "HR / KARYAWAN"
+                : "SETTINGS / MODULES"}
+          </small>
+          <h1>
+            {managing ? "Kelola HR" : viewing ? "Karyawan" : "Pengaturan modul"}
+          </h1>
           <p>
-            {viewing
-              ? "Data kerja perusahaan yang terhubung."
-              : session
-                ? session.manage
-                  ? "Perubahan langsung disimpan untuk perusahaan ini."
-                  : "Akses hanya baca."
-                : "Pratinjau lokal. Masuk dengan akun kerja untuk membuka data perusahaan."}
+            {managing
+              ? "Kelola data karyawan, penempatan dan lamaran."
+              : viewing
+                ? "Data kerja perusahaan yang terhubung."
+                : session
+                  ? session.manage
+                    ? "Perubahan langsung disimpan untuk perusahaan ini."
+                    : "Akses hanya baca."
+                  : "Pratinjau lokal. Masuk dengan akun kerja untuk membuka data perusahaan."}
           </p>
           <div className="access">
             {session ? (
@@ -196,9 +213,23 @@ export default function Page() {
                 {canRead && (
                   <button
                     disabled={busy}
-                    onClick={() => openDirectory(!viewing)}
+                    onClick={() => {
+                      manage(false);
+                      openDirectory(!viewing);
+                    }}
                   >
                     {viewing ? "Pengaturan modul" : "Lihat karyawan"}
+                  </button>
+                )}
+                {canRead && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      openDirectory(false);
+                      manage(!managing);
+                    }}
+                  >
+                    {managing ? "Pengaturan modul" : "Kelola HR"}
                   </button>
                 )}
                 <strong>
@@ -242,7 +273,13 @@ export default function Page() {
           </div>
           <div role="status">{status}</div>
         </header>
-        {viewing && session ? (
+        {managing && session ? (
+          <Admin
+            token={session.token}
+            owner={session.manage}
+            key={session.revision}
+          />
+        ) : viewing && session ? (
           <Directory key={session.revision} token={session.token} />
         ) : (
           <>

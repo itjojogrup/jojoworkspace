@@ -95,3 +95,47 @@ For the integration suite use a fresh disposable local database with only
 the core migrations. Run TEST_HR=1 node database/tests/integration.mjs
 from the repo root with both services running. This creates a synthetic
 HR schema and refuses to overwrite an existing one.
+
+## Recruitment to HR reconciliation
+
+In a database with both JOJO schemas, apply database/adapters/jojo_recruitment.sql
+once after the imported tables and their original constraints. Do not run it
+on a core-only installation. The migration validates all external application
+IDs and fails atomically if any are missing. Existing time zone entries are preserved.
+
+Use jojo_workspace_dev.recruitment_employee_links.external_application_id
+for jojo_recruitment_dev.applications. The employees.application_id column
+belongs exclusively to jojo_workspace_dev.applications. IDs from the two
+application tables are independent.
+
+The internal view jojo_workspace_dev.v_recruitment_handoff reports linkage
+and placement separately from approval. LINKED does not authorize hiring.
+Keep the view private and enforce role, module, organization and outlet scope
+in the application before exposing results. The view contains no CV, contact,
+salary or bank fields. Run database/tests/recruitment-handoff.sql with an
+authorized test role to exercise synthetic records in a rolled-back block.
+
+## Private HR administration
+
+Apply database/adapters/hr_admin.sql once after core migrations and both
+JOJO adapters. Keep the public login pilot isolated from this database.
+Enable hr for the organization and sign in as owner or hr. Open Kelola HR.
+An owner can create master records including exit reasons. For imported
+records map the intended brands, companies and divisions to the organization
+in workspace_core.hr_brand, hr_company and hr_division before use.
+Only exit reasons created through this workflow appear in the form.
+
+Employee transfers require a reason. Reload before retrying a stale edit.
+Deactivation keeps the employee record. Each successful write adds an
+hr_event in the same SQL statement. For recruitment, enable recruitment
+and map the account to an active recruiter in hr_recruiter. This screen
+creates draft vacancies and tracks application stages through Offering
+or rejection. Publishing, contract approval and hiring remain separate.
+
+Run node database/tests/admin.mjs from the repository root after building
+the native API and create-account in debug mode and installing test dependencies.
+Use a fresh disposable local PostgreSQL database named workspace with role
+workspace on 127.0.0.1 port 55433, both imported schemas and the migrations
+and adapters above. Start the native API on 8080 against that same database
+and Next on 3000. Set POSTGRES_PASSWORD to the local database password.
+The test leaves synthetic organizations, accounts and business records behind.

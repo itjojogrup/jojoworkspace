@@ -1,3 +1,4 @@
+mod admin;
 mod auth;
 mod db;
 mod employees;
@@ -6,6 +7,7 @@ use axum::{routing::get, Json, Router};
 #[tokio::main]
 async fn main() {
     let app = Router::new()
+        .route("/hr/admin", axum::routing::post(admin::run))
         .route("/employees/search", axum::routing::post(employees::search))
         .route(
             "/session",

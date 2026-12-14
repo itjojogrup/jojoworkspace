@@ -11,7 +11,7 @@ struct Search {
     page: i32,
 }
 
-async fn query(env: &Env, hash: String, search: Search) -> Result<Value> {
+async fn query(env: &Env, body: Value) -> Result<Value> {
     let url = env.secret("WORKSPACE_DATABASE_URL")?.to_string();
     let host = env.var("NEON_DEV_HOST")?.to_string();
     let parsed = Url::parse(&url)?;
@@ -32,7 +32,6 @@ async fn query(env: &Env, hash: String, search: Search) -> Result<Value> {
     headers.set("Content-Type", "application/json")?;
     headers.set("Neon-Array-Mode", "false")?;
     headers.set("Neon-Raw-Text-Output", "false")?;
-    let body = json!({"query":include_str!("directory.sql"),"params":[hash,search.active.map(|b|b.to_string()),search.query.trim(),(search.page*20).to_string()]});
     let mut init = RequestInit::new();
     init.with_method(Method::Post)
         .with_redirect(RequestRedirect::Manual)
@@ -62,7 +61,7 @@ pub async fn search(mut req: Request, ctx: RouteContext<()>) -> Result<Response>
         return Response::error("Invalid request", 400);
     }
     let hash = format!("{:x}", Sha256::digest(token.as_bytes()));
-    let Ok(data) = query(&ctx.env, hash, input).await else {
+    let Ok(data) = query(&ctx.env,json!({"query":include_str!("directory.sql"),"params":[hash,input.active.map(|b|b.to_string()),input.query.trim(),(input.page*20).to_string()]})).await else {
         return Response::error("Directory unavailable", 503);
     };
     let Some(results) = data["rows"].as_array() else {
@@ -82,4 +81,38 @@ pub async fn search(mut req: Request, ctx: RouteContext<()>) -> Result<Response>
     )?;
     response.headers_mut().set("Cache-Control", "no-store")?;
     Ok(response)
+}
+
+pub async fn admin(mut req: Request, ctx: RouteContext<()>) -> Result<Response> {
+    let auth = req.headers().get("authorization")?.unwrap_or_default();
+    let Some(token) = auth
+        .strip_prefix("Bearer ")
+        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+    else {
+        return Response::error("Unauthorized", 401);
+    };
+    let Ok(data) = req.json::<Value>().await else {
+        return Response::error("Invalid input", 400);
+    };
+    let Some(sql) = workspace_core::admin::statement(&data) else {
+        return Response::error("Invalid operation", 400);
+    };
+    let hash = format!("{:x}", Sha256::digest(token.as_bytes()));
+    let Ok(result) = query(
+        &ctx.env,
+        json!({"query":sql,"params":[hash,data.to_string()]}),
+    )
+    .await
+    else {
+        return Response::error("Unavailable", 503);
+    };
+    let Some(payload) = result["rows"][0]["payload"].as_str() else {
+        return Response::error("Forbidden or stale", 403);
+    };
+    let Ok(value) = serde_json::from_str::<Value>(payload) else {
+        return Response::error("Unavailable", 503);
+    };
+    let mut res = Response::from_json(&value)?;
+    res.headers_mut().set("Cache-Control", "no-store")?;
+    Ok(res)
 }
