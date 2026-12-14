@@ -46,4 +46,13 @@ const exit = await worker.fetch(
   env,
 );
 assert.match(exit.headers.get("set-cookie"), /Max-Age=0/);
+assert.match(await (await get(cookie)).text(), /id="preview"/);
+const script = (cookie) =>
+  worker.fetch(new Request(origin + "/app.js", { headers: { cookie } }), env);
+assert.match((await script("")).headers.get("content-type"), /text\/html/);
+assert.match(await (await script(cookie)).text(), /Recruitment/);
+assert.match(
+  await (await worker.fetch(new Request(origin + "/recruitment"), env)).text(),
+  /name="view" value="recruitment"/,
+);
 console.log("Pilot tests passed");

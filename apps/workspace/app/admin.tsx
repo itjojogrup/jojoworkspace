@@ -23,7 +23,10 @@ type Application = {
   link_state: string;
   offer_status?: string;
 };
-type Data = {
+export type Data = {
+  activeCount: number;
+  inactiveCount: number;
+  stages: Record<string, number>;
   brands: Item[];
   companies: Item[];
   locations: Item[];
@@ -62,7 +65,7 @@ const next: Record<string, string[]> = {
   Screening: ["Interview", "Rejected"],
   Interview: ["Offering", "Rejected"],
 };
-const tabs = ["Karyawan", "Master data", "Rekrutmen"];
+const tabs = ["Human Resources", "Master data", "Recruitment"];
 function select(name: string, label: string, items: Item[], initial?: number) {
   return (
     <label>
@@ -81,14 +84,23 @@ function select(name: string, label: string, items: Item[], initial?: number) {
 export default function Admin({
   token,
   owner,
+  tab,
+  simulate,
 }: {
   token: string;
   owner: boolean;
+  tab: number;
+  simulate?: (body: object) => Data | void;
 }) {
   const [data, set] = useState<Data | null>(null),
     [busy, wait] = useState(false),
     [message, notify] = useState(""),
-    [tab, choose] = useState(0);
+    [target, dropTo] = useState(""),
+    [filters, refine] = useState({
+      brandFilter: "",
+      locationFilter: "",
+      state: "",
+    });
   const [action, open] = useState<Action | null>(null),
     [staff, edit] = useState<Staff | null>(null),
     [app, review] = useState<Application | null>(null),
@@ -98,6 +110,7 @@ export default function Admin({
     [appPage, move] = useState(0),
     [version, reload] = useState(0);
   async function request(body: object, signal?: AbortSignal) {
+    if (simulate) return simulate(body);
     const res = await fetch("/api/admin", {
       method: "POST",
       headers: {
@@ -124,7 +137,13 @@ export default function Admin({
     const controller = new AbortController();
     wait(true);
     request(
-      { action: "read", query, page: String(page), appPage: String(appPage) },
+      {
+        action: "read",
+        ...filters,
+        query,
+        page: String(page),
+        appPage: String(appPage),
+      },
       controller.signal,
     )
       .then((d) => {
@@ -140,13 +159,15 @@ export default function Admin({
         if (!controller.signal.aborted) wait(false);
       });
     return () => controller.abort();
-  }, [token, query, page, appPage, version]);
+  }, [token, filters, query, page, appPage, version]);
   function start(
     a: Action | null,
     s: Staff | null = null,
     c: Application | null = null,
   ) {
+    dropTo("");
     edit(s);
+    window.scrollTo(0, 0);
     review(c);
     open(a);
     filter(s?.brand_id ?? 0);
@@ -204,31 +225,60 @@ export default function Admin({
         </button>
       </div>
     );
+
+  const lanes = ["Applied", "Screening", "Interview", "Offering"];
+  const titles = ["Pelamar baru", "Review", "Interview", "Offer"];
+  const metrics =
+    data &&
+    (tab === 0
+      ? [
+          ["Karyawan aktif", data.activeCount, "Master karyawan"],
+          ["Nonaktif", data.inactiveCount, "Riwayat kerja"],
+          ["Brand", data.brands.length, "Brand aktif"],
+          ["Outlet", data.locations.length, "Lokasi aktif"],
+        ]
+      : [
+          ["Lowongan", data.jobs.length, "Termasuk draf"],
+          ["Pelamar baru", data.stages?.Applied ?? 0, "Perlu screening"],
+          ["Interview", data.stages?.Interview ?? 0, "Tahap wawancara"],
+          ["Offer", data.stages?.Offering ?? 0, "Tahap penawaran"],
+        ]);
   return (
     <section className="hr">
       <fieldset disabled={busy}>
-        <div className="bar">
-          {tabs.map((t, i) => (
+        <div className="heading">
+          <div>
+            <h1>{tabs[tab]}</h1>
+            <p>
+              {
+                [
+                  "Kelola data karyawan dan penempatan.",
+                  "Kelola struktur organisasi dan lokasi kerja.",
+                  "Kelola proses seleksi pelamar.",
+                ][tab]
+              }
+            </p>
+          </div>
+          {data && !action && (tab === 0 || (tab === 2 && data.canRecruit)) && (
             <button
-              key={t}
-              aria-pressed={tab === i}
-              onClick={() => {
-                choose(i);
-                start(null);
-              }}
+              className="save"
+              onClick={() => start(tab === 0 ? "create" : "job")}
             >
-              {t}
+              {tab === 0 ? "Tambah karyawan" : "Buat lowongan"}
             </button>
-          ))}
-          <button
-            onClick={() => {
-              start(null);
-              reload((n) => n + 1);
-            }}
-          >
-            Segarkan
-          </button>
+          )}
         </div>
+        {metrics && !action && tab !== 1 && (
+          <div className="metrics">
+            {metrics.map(([label, value, hint]) => (
+              <div key={label}>
+                {label}
+                <strong>{value ?? "—"}</strong>
+                <small>{hint}</small>
+              </div>
+            ))}
+          </div>
+        )}
         <p role="status">{busy ? "Memproses…" : message}</p>
         {data && action && (
           <form key={action} onSubmit={submit}>
@@ -368,7 +418,12 @@ export default function Admin({
             {action === "stage" && app && (
               <label>
                 Tahap berikutnya
-                <select name="to" required>
+                <select
+                  name="to"
+                  required
+                  value={target}
+                  onChange={(e) => dropTo(e.target.value)}
+                >
                   <option value="">Pilih tahap</option>
                   {next[app.stage].map((t) => (
                     <option key={t}>{t}</option>
@@ -392,58 +447,131 @@ export default function Admin({
         )}
         {data && !action && tab === 0 && (
           <>
-            <div className="bar">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
+            <form
+              className="filters"
+              onSubmit={(e) => {
+                e.preventDefault();
+                go(0);
+                search(String(new FormData(e.currentTarget).get("q")));
+                reload((v) => v + 1);
+              }}
+            >
+              <select
+                aria-label="Brand"
+                value={filters.brandFilter}
+                onChange={(e) => {
                   go(0);
-                  search(String(new FormData(e.currentTarget).get("q")));
-                  reload((x) => x + 1);
+                  refine({
+                    ...filters,
+                    brandFilter: e.target.value,
+                    locationFilter: "",
+                  });
                 }}
               >
-                <input
-                  name="q"
-                  placeholder="Nama atau kode"
-                  aria-label="Nama atau kode"
-                  defaultValue={query}
-                />
-                <button>Cari</button>
-              </form>
-              <button className="save" onClick={() => start("create")}>
-                Tambah karyawan
-              </button>
+                <option value="">Semua brand</option>
+                {data.brands.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Outlet"
+                value={filters.locationFilter}
+                onChange={(e) => {
+                  go(0);
+                  refine({ ...filters, locationFilter: e.target.value });
+                }}
+              >
+                <option value="">Semua outlet</option>
+                {data.locations
+                  .filter(
+                    (l) =>
+                      !filters.brandFilter ||
+                      String(l.brand_id) === filters.brandFilter,
+                  )
+                  .map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+              </select>
+              <select
+                aria-label="Status"
+                value={filters.state}
+                onChange={(e) => {
+                  go(0);
+                  refine({ ...filters, state: e.target.value });
+                }}
+              >
+                <option value="">Semua status</option>
+                <option value="true">Aktif</option>
+                <option value="false">Nonaktif</option>
+              </select>
+              <input
+                name="q"
+                defaultValue={query}
+                placeholder="Cari nama atau ID karyawan…"
+                aria-label="Nama atau kode"
+              />
+              <button>Cari</button>
+            </form>
+            <div className="panel">
+              <h2>Daftar karyawan</h2>
+              {!data.staff.length ? (
+                <p>Belum ada karyawan yang cocok.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "Nama / ID",
+                        "Brand / CV",
+                        "Outlet",
+                        "Jabatan",
+                        "Status",
+                        "Tindakan",
+                      ].map((t) => (
+                        <th key={t}>{t}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.staff.slice(0, 50).map((s) => (
+                      <tr key={s.id}>
+                        <td>
+                          <b>{s.name}</b>
+                          <small>{s.code}</small>
+                        </td>
+                        <td>
+                          {name(data.brands, s.brand_id!)}
+                          <small>{name(data.companies, s.company_id)}</small>
+                        </td>
+                        <td>{name(data.locations, s.location_id)}</td>
+                        <td>{name(data.positions, s.position_id)}</td>
+                        <td>
+                          <span className={s.active ? "green" : "badge"}>
+                            {s.active ? "Aktif" : "Nonaktif"}
+                          </span>
+                        </td>
+                        <td>
+                          {s.active && (
+                            <>
+                              <button onClick={() => start("edit", s)}>
+                                Edit / mutasi
+                              </button>{" "}
+                              <button onClick={() => start("exit", s)}>
+                                Nonaktifkan
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
-            {!data.staff.length && (
-              <p>
-                {query
-                  ? "Tidak ada hasil."
-                  : "Belum ada karyawan. Lengkapi master data terlebih dahulu."}
-              </p>
-            )}
-            {data.staff.slice(0, 50).map((s) => (
-              <div className="record" key={s.id}>
-                <div>
-                  <b>{s.name}</b> · {s.code}
-                  <p>
-                    {name(data.companies, s.company_id)} ·{" "}
-                    {name(data.locations, s.location_id)} ·{" "}
-                    {name(data.positions, s.position_id)}
-                  </p>
-                </div>
-                {s.active ? (
-                  <div className="bar">
-                    <button onClick={() => start("edit", s)}>
-                      Edit / mutasi
-                    </button>
-                    <button onClick={() => start("exit", s)}>
-                      Nonaktifkan
-                    </button>
-                  </div>
-                ) : (
-                  "Nonaktif"
-                )}
-              </div>
-            ))}
             {pager(page, go, data.staff.length > 50)}
           </>
         )}
@@ -478,38 +606,105 @@ export default function Admin({
             </p>
           ) : (
             <>
-              <h2>Lowongan</h2>
-              {data.canRecruit ? (
-                <button onClick={() => start("job")}>Buat draf</button>
-              ) : (
+              {!data.canRecruit && (
                 <p>Akses baca saja. Akun belum terhubung ke perekrut aktif.</p>
               )}
-              {data.jobs.map((j) => (
-                <p key={j.id}>
-                  {j.title} · {j.location} · {j.headcount} orang · {j.status}
-                </p>
-              ))}
-              <h2>Lamaran</h2>
-              {!data.applications.length && <p>Belum ada lamaran.</p>}
-              {data.applications.slice(0, 50).map((c) => (
-                <div className="record" key={c.id}>
-                  <div>
-                    <b>{c.name}</b> · {c.title}
-                    <p>
-                      {c.stage} · {c.offer_status || "Belum ada penawaran"} ·{" "}
-                      {c.link_state}
-                    </p>
-                  </div>
-                  {data.canRecruit && next[c.stage] && (
-                    <button onClick={() => start("stage", null, c)}>
-                      Ubah tahap
-                    </button>
-                  )}
-                </div>
-              ))}
+              <div className="board">
+                {lanes.map((lane, i) => {
+                  const cards = data.applications
+                    .slice(0, 50)
+                    .filter((c) => c.stage === lane);
+                  return (
+                    <div
+                      key={lane}
+                      className="lane"
+                      onDragOver={(e) => {
+                        if (data.canRecruit) e.preventDefault();
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (!data.canRecruit || busy) return;
+                        const c = data.applications.find(
+                          (c) => c.id === e.dataTransfer.getData("text/plain"),
+                        );
+                        if (!c || c.stage === lane) return;
+                        if (!next[c.stage]?.includes(lane)) {
+                          notify("Pindahkan kandidat satu tahap ke depan.");
+                          return;
+                        }
+                        start("stage", null, c);
+                        dropTo(lane);
+                      }}
+                    >
+                      <h3>
+                        {titles[i]}{" "}
+                        <span>{data.stages?.[lane] ?? cards.length}</span>
+                      </h3>
+                      {!cards.length && (
+                        <p>Belum ada kandidat di halaman ini.</p>
+                      )}
+                      {cards.map((c) => (
+                        <div
+                          className="candidate"
+                          draggable={data.canRecruit && !!next[c.stage]}
+                          key={c.id}
+                          onDragStart={(e) =>
+                            e.dataTransfer.setData("text/plain", c.id)
+                          }
+                        >
+                          <b>{c.name}</b>
+                          <p>{c.title}</p>
+                          <small>
+                            {c.offer_status || "Belum ada penawaran"} ·{" "}
+                            {c.link_state}
+                          </small>
+                          {data.canRecruit && next[c.stage] && (
+                            <button onClick={() => start("stage", null, c)}>
+                              Ubah tahap
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+              {data.applications
+                .slice(0, 50)
+                .filter((c) => !lanes.includes(c.stage))
+                .map((c) => (
+                  <p key={c.id}>
+                    {c.name} · {c.title} · {c.stage} · {c.link_state}
+                  </p>
+                ))}
               {pager(appPage, move, data.applications.length > 50)}
+              <div className="panel">
+                <p>
+                  Penerimaan kandidat membutuhkan verifikasi HR sebelum impor ke
+                  master karyawan.
+                </p>
+                <details>
+                  <summary>Daftar lowongan ({data.jobs.length})</summary>
+                  {data.jobs.map((j) => (
+                    <p key={j.id}>
+                      {j.title} · {j.location} · {j.headcount} orang ·{" "}
+                      {j.status}
+                    </p>
+                  ))}
+                </details>
+              </div>
             </>
           ))}
+        {!action && (
+          <button
+            onClick={() => {
+              notify("");
+              reload((n) => n + 1);
+            }}
+          >
+            Segarkan
+          </button>
+        )}
       </fieldset>
     </section>
   );

@@ -6,8 +6,16 @@ SELECT jsonb_build_object(
  'positions',coalesce((SELECT jsonb_agg(p ORDER BY name) FROM positions p),'[]'),
  'zones',coalesce((SELECT jsonb_agg(timezone_name ORDER BY timezone_name) FROM jojo_workspace_dev.workspace_timezones WHERE is_active=1),'[]'),
  'reasons',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY name) FROM reasons),'[]'),
+ 'activeCount',(SELECT count(*) FROM staff WHERE active),
+ 'inactiveCount',(SELECT count(*) FROM staff WHERE NOT active),
+ 'stages',coalesce((SELECT jsonb_object_agg(stage,n) FROM (
+   SELECT a.stage,count(*) n FROM jobs j JOIN jojo_recruitment_dev.applications a ON a.job_id=j.id::bigint
+   GROUP BY a.stage) totals),'{}'),
  'staff',coalesce((SELECT jsonb_agg(v ORDER BY v.name,v.id) FROM (
    SELECT * FROM staff WHERE strpos(lower(concat_ws(' ',name,code)),lower(coalesce(d->>'query','')))>0
+   AND (coalesce(d->>'brandFilter','')='' OR brand_id::text=d->>'brandFilter')
+   AND (coalesce(d->>'locationFilter','')='' OR location_id::text=d->>'locationFilter')
+   AND (coalesce(d->>'state','')='' OR active::text=d->>'state')
    ORDER BY name,id LIMIT 51 OFFSET coalesce((d->>'page')::int,0)*50) v),'[]'),
  'recruitment',EXISTS(SELECT FROM recruiting),
  'canRecruit',EXISTS(SELECT FROM recruiter),

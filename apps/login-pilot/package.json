@@ -1,0 +1,12 @@
+{
+  "name": "jojo-login-pilot",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "preact": "^11.3.0"
+  }
+}

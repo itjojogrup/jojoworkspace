@@ -38,7 +38,8 @@ export default function Page() {
     organization: string;
     manage: boolean;
   } | null>(null);
-  const [directory, openDirectory] = useState(false);
+  const [tab, choose] = useState(0);
+  const [preview, showPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   async function login(form: FormData) {
     setBusy(true);
@@ -56,6 +57,7 @@ export default function Page() {
         );
         return;
       }
+      choose(0);
       await sync((await res.json()).token);
     } catch {
       setStatus("Koneksi gagal. Coba lagi.");
@@ -115,9 +117,7 @@ export default function Page() {
         organization: data.organization,
         manage: data.manage,
       });
-      setStatus(
-        next ? "Pengaturan perusahaan tersimpan." : "Data perusahaan dimuat.",
-      );
+      setStatus(next ? "Pengaturan perusahaan tersimpan." : "");
     } catch {
       setStatus("Koneksi gagal. Muat ulang data untuk memeriksa perubahan.");
     } finally {
@@ -155,134 +155,187 @@ export default function Page() {
       if (confirmed) save(confirmed);
     }
   }
-  const [manageHR, manage] = useState(false);
+
   const canRead =
     session && ["owner", "hr"].includes(session.role) && active.includes("hr");
-  const viewing = canRead && directory;
-  const managing = canRead && manageHR;
-  if (!ready) return <main>Memuat pengaturan…</main>;
+  const menus = [
+    "Human Resources",
+    "Master data",
+    "Recruitment",
+    "Direktori",
+    "Administration",
+  ];
+  const current =
+    canRead && (tab !== 2 || active.includes("recruitment")) ? tab : 4;
+  if (!ready) return <main>Memuat…</main>;
+  const loginOnly = !session && !preview;
   return (
     <div className="shell">
       <aside>
         <h2>
-          Workspace<span>.</span>
+          <span>JOJO.</span> Workspace
         </h2>
-        <small>{session ? session.organization : "PREVIEW"}</small>
+        <small>WORKSPACE</small>
         <nav>
-          <p>Overview</p>
-          {catalog
-            .filter(([id]) => active.includes(id))
-            .map(([id, name]) => (
-              <p key={id}>{name}</p>
-            ))}
-          <p className="selected">
-            {managing
-              ? "Kelola HR"
-              : viewing
-                ? "Direktori karyawan"
-                : "Module settings"}
-          </p>
+          {loginOnly ? (
+            <>
+              <b className="selected">Overview</b>
+              {[
+                "Human Resources",
+                "Payroll",
+                "Recruitment",
+                "Attendance",
+                "Operations",
+                "Employee Services",
+                "Approval Center",
+                "Administration",
+              ].map((t) => (
+                <span key={t}>{t}</span>
+              ))}
+            </>
+          ) : (
+            menus.map(
+              (t, i) =>
+                (i === 4 ||
+                  (canRead && (i !== 2 || active.includes("recruitment")))) && (
+                  <button
+                    key={t}
+                    disabled={busy}
+                    className={current === i ? "selected" : ""}
+                    onClick={() => {
+                      choose(i);
+                      setStatus("");
+                    }}
+                  >
+                    {t}
+                  </button>
+                ),
+            )
+          )}
         </nav>
+        <small>JOJO GROUP / INTERNAL</small>
       </aside>
       <main>
-        <header>
-          <small>
-            {managing
-              ? "HR / ADMINISTRASI"
-              : viewing
-                ? "HR / KARYAWAN"
-                : "SETTINGS / MODULES"}
-          </small>
-          <h1>
-            {managing ? "Kelola HR" : viewing ? "Karyawan" : "Pengaturan modul"}
-          </h1>
-          <p>
-            {managing
-              ? "Kelola data karyawan, penempatan dan lamaran."
-              : viewing
-                ? "Data kerja perusahaan yang terhubung."
-                : session
-                  ? session.manage
-                    ? "Perubahan langsung disimpan untuk perusahaan ini."
-                    : "Akses hanya baca."
-                  : "Pratinjau lokal. Masuk dengan akun kerja untuk membuka data perusahaan."}
-          </p>
-          <div className="access">
-            {session ? (
-              <>
-                {canRead && (
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      manage(false);
-                      openDirectory(!viewing);
-                    }}
-                  >
-                    {viewing ? "Pengaturan modul" : "Lihat karyawan"}
-                  </button>
-                )}
-                {canRead && (
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      openDirectory(false);
-                      manage(!managing);
-                    }}
-                  >
-                    {managing ? "Pengaturan modul" : "Kelola HR"}
-                  </button>
-                )}
-                <strong>
-                  {session.role.replaceAll("_", " ").toUpperCase()}
-                </strong>
-                <button disabled={busy} onClick={() => sync(session.token)}>
-                  Muat ulang
+        <div className="top">
+          <span>
+            Workspace　/　
+            {loginOnly ? "Overview / Login Workspace" : menus[current]}
+          </span>
+          {session ? (
+            <>
+              <span className="badge">{session.role.toUpperCase()}</span>
+              <button disabled={busy} onClick={() => sync(session.token)}>
+                Muat ulang
+              </button>
+              <button disabled={busy} onClick={logout}>
+                Keluar
+              </button>
+            </>
+          ) : (
+            <span className="badge">
+              {preview ? "Pratinjau" : "Akun berwenang"}
+            </span>
+          )}
+        </div>
+        <div role="status">{status}</div>
+        {loginOnly ? (
+          <>
+            <div className="heading">
+              <div>
+                <h1>Login Workspace</h1>
+                <p>Akses internal berdasarkan identitas dan peran.</p>
+              </div>
+              <button className="save" form="login" disabled={busy}>
+                Masuk
+              </button>
+            </div>
+            <details>
+              <summary>Lupa kata sandi?</summary>Hubungi administrator JOJO
+              untuk pemulihan akun.
+            </details>
+            <form
+              id="login"
+              onSubmit={(e) => {
+                e.preventDefault();
+                login(new FormData(e.currentTarget));
+              }}
+            >
+              <section>
+                <h2>Informasi utama</h2>
+                <div className="fields">
+                  <label>
+                    Email kerja
+                    <input
+                      name="email"
+                      type="email"
+                      autoComplete="username"
+                      placeholder="Masukkan email kerja"
+                      required
+                    />
+                  </label>
+                  <label>
+                    Kata sandi
+                    <input
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="••••••••"
+                      required
+                    />
+                  </label>
+                </div>
+              </section>
+              <div className="actions">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    showPreview(true);
+                    setStatus("");
+                  }}
+                >
+                  Pratinjau modul
                 </button>
-                <button disabled={busy} onClick={logout}>
-                  Keluar
+                <button className="save" disabled={busy}>
+                  {busy ? "Memeriksa…" : "Masuk"}
                 </button>
-              </>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = e.currentTarget;
-                  login(new FormData(f));
-                  f.reset();
-                }}
-              >
-                <input
-                  required
-                  type="email"
-                  name="email"
-                  placeholder="Email kerja"
-                  aria-label="Email kerja"
-                  autoComplete="username"
-                />
-                <input
-                  required
-                  type="password"
-                  name="password"
-                  placeholder="Kata sandi"
-                  aria-label="Kata sandi"
-                  autoComplete="current-password"
-                />
-                <button disabled={busy}>Masuk</button>
-              </form>
-            )}
-          </div>
-          <div role="status">{status}</div>
-        </header>
-        {managing && session ? (
+              </div>
+            </form>
+          </>
+        ) : current < 3 && session ? (
           <Admin
+            key={current + "-" + session.revision}
+            tab={current}
             token={session.token}
             owner={session.manage}
-            key={session.revision}
           />
-        ) : viewing && session ? (
-          <Directory key={session.revision} token={session.token} />
+        ) : current === 3 && session ? (
+          <Directory token={session.token} key={session.revision} />
         ) : (
           <>
+            <div className="heading">
+              <div>
+                <h1>Pengaturan modul</h1>
+                <p>
+                  {!session
+                    ? "Pratinjau lokal. Perubahan hanya berlaku di browser ini."
+                    : session.manage
+                      ? "Perubahan langsung disimpan untuk perusahaan ini."
+                      : "Akses hanya baca."}
+                </p>
+              </div>
+              {!session && (
+                <button
+                  className="save"
+                  onClick={() => {
+                    showPreview(false);
+                    setStatus("");
+                  }}
+                >
+                  Kembali ke login
+                </button>
+              )}
+            </div>
             <section>
               <div className="sectionHead">
                 <h2>Available modules</h2>

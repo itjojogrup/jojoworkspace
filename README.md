@@ -119,7 +119,7 @@ authorized test role to exercise synthetic records in a rolled-back block.
 
 Apply database/adapters/hr_admin.sql once after core migrations and both
 JOJO adapters. Keep the public login pilot isolated from this database.
-Enable hr for the organization and sign in as owner or hr. Open Kelola HR.
+Enable hr for the organization and sign in as owner or hr. Open Human Resources or Recruitment in the sidebar.
 An owner can create master records including exit reasons. For imported
 records map the intended brands, companies and divisions to the organization
 in workspace_core.hr_brand, hr_company and hr_division before use.

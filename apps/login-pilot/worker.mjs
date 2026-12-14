@@ -1,3 +1,4 @@
+import { css, js } from "./assets.mjs";
 const enc = new TextEncoder();
 const hex = (buf) =>
   Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join(
@@ -30,16 +31,14 @@ const esc = (s) =>
 function page(body, status = 200, headers = {}) {
   return new Response(
     `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>JOJO Workspace · Uji HR</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#15253b;font:16px/1.5 system-ui,sans-serif}main{max-width:970px;margin:auto;padding:5vh 5vw}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{margin-bottom:6vh}strong{font-size:21px;letter-spacing:-1px}strong b{color:#d52439;font-weight:950}small{font-size:12px;color:#56687b;font-weight:600}article{background:white;border:1px solid #dfe5ef;border-radius:20px;padding:clamp(20px,4vw,36px);box-shadow:0 12px 34px #162e5408;margin:18px auto}.login{max-width:440px}h1,h2{line-height:1.15;letter-spacing:-.04em;margin:8px 0 16px}p{color:#526176;margin:8px 0 20px}label{display:block;font-size:14px;font-weight:650;margin:16px 0 6px}button,input{width:100%;border-radius:10px;padding:13px 15px;font:inherit;border:1px solid #cbd4df}button{cursor:pointer;color:white;background:#c91e35;font-weight:650;border:0;margin:22px 0 12px}.row button{margin:0;padding:10px 16px;background:#193451}input:focus{outline:3px solid #bfd6ff}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}section div{background:#eff3f8;border-radius:12px;padding:14px}section b{display:block;font-size:23px}.person{padding:14px 0;border-top:1px solid #e3e9ef}.person small{display:block}em{color:#07734f;background:#e6f8ed;padding:6px 12px;font:600 13px system-ui;border-radius:20px}footer{text-align:center;margin-top:26px;color:#607085;font-size:13px}[role=alert]{color:#b91c32}
-</style><main><header><strong><b>JOJO</b> Workspace</strong><small>LINGKUNGAN UJI • HR</small></header>${body}<footer>Data simulasi · Akses hanya baca · Sesi 30 menit</footer></main></html>`,
+<style>${css} .notice{background:#fff1f2;color:#981720;padding:10px 14px;border-radius:9px;margin-bottom:24px}</style><body>${body}</body></html>`,
     {
       status,
       headers: {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "private, no-store",
         "content-security-policy":
-          "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+          "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         "referrer-policy": "same-origin",
         "x-content-type-options": "nosniff",
         ...headers,
@@ -47,14 +46,19 @@ function page(body, status = 200, headers = {}) {
     },
   );
 }
-function login(error = "") {
+function login(error = "", recruitment = false) {
   return page(
-    `<article class="login"><small>AKUN UJI</small><h1>Masuk ke Workspace</h1><p>Gunakan email dan kode akses uji untuk membuka direktori HR.</p>${error ? '<p role="alert">' + error + "</p>" : ""}<form action="/login" method="post"><label for="email">Email</label><input id="email" type="email" name="email" autocomplete="username" required><label for="code">Kode akses uji</label><input id="code" type="password" name="code" autocomplete="current-password" required maxlength="80"><button>Masuk</button></form><small>Gunakan kode uji yang diberikan. Jangan masukkan kata sandi kantor.</small></article>`,
+    `<div class="shell"><aside><h2><span>JOJO.</span> Workspace</h2><small>WORKSPACE</small><nav><b class="selected">Overview</b><span>Human Resources</span><span>Recruitment</span></nav><small>JOJO GROUP / INTERNAL</small></aside>
+<main><div class="top"><span>Workspace　/　Overview / Login Workspace</span><span class="badge">Akun uji</span></div>
+<div class="heading"><div><h1>Login Workspace</h1><p>Masuk ke Workspace untuk mencoba HR dan Recruitment.</p></div><button class="save" form="login">Masuk</button></div>
+${error ? '<p role="alert">' + esc(error) + "</p>" : ""}
+<form id="login" action="/login" method="post"><input type="hidden" name="view" value="${recruitment ? "recruitment" : "hr"}"><section><h2>Informasi utama</h2><div class="fields"><label>Email<input type="email" name="email" placeholder="Masukkan email uji" autocomplete="username" required></label><label>Kode akses uji<input type="password" placeholder="••••••••" name="code" autocomplete="current-password" required maxlength="80"></label></div></section>
+<div class="actions"><button class="save">Masuk</button></div></form><p>Gunakan kode uji, jangan masukkan kata sandi kantor. Sesi berlaku 30 menit.</p></main></div>`,
     error ? 401 : 200,
   );
 }
 async function dashboard(env) {
-  const [employees, modules] = await Promise.allSettled([
+  const [employees] = await Promise.allSettled([
     (async () => {
       if (!env.PILOT_DATABASE_URL || /redacted/i.test(env.PILOT_DATABASE_URL))
         throw Error();
@@ -81,7 +85,6 @@ async function dashboard(env) {
       if (!Array.isArray(rows)) throw Error();
       return rows;
     })(),
-    env.API.fetch("https://private/catalog/defaults").then((r) => r.json()),
   ]);
   const rows = employees.value ?? [
     {
@@ -104,14 +107,14 @@ async function dashboard(env) {
     },
   ];
   return page(
-    `<div class="row"><h1>Ringkasan HR</h1><form action="/logout" method="post"><button>Keluar</button></form></div><p>Kamu masuk sebagai HR Uji. Semua data di sini fiktif.</p><section><div><small>Sesi</small><b>Aktif</b></div><div><small>Modul terdaftar</small><b>${modules.value?.length ?? "—"}</b></div><div><small>Karyawan uji</small><b>${rows?.length ?? "—"}</b></div></section><article><div class="row"><h2>Direktori karyawan</h2>${employees.value ? "<em>Neon production · Data uji</em>" : "<small>Simulasi lokal • Neon belum terhubung</small>"}</div>${rows.map((e) => `<div class="person row"><div><b>${esc(e.name)}</b><small>${esc(e.code)} · ${esc(e.job)}</small></div><span>${esc(e.location)}</span></div>`).join("")}</article>`,
+    `<div id="preview" data-rows="${esc(JSON.stringify(rows))}" data-source="${employees.value ? "Direktori uji Neon" : "Direktori contoh lokal"}"></div><noscript>Aktifkan JavaScript untuk membuka simulasi.</noscript><script src="/app.js"></script>`,
   );
 }
-function redirect(value, age) {
+function redirect(value, age, recruitment = false) {
   return new Response(null, {
     status: 303,
     headers: {
-      location: "/",
+      location: recruitment ? "/recruitment" : "/",
       "cache-control": "no-store",
       "set-cookie":
         "__Host-jojo=" +
@@ -132,7 +135,10 @@ export default {
       return page("Masa uji berakhir.", 410);
     if (req.method === "POST") {
       if (req.headers.get("origin") !== url.origin)
-        return page('Permintaan ditolak. <a href="/">Buka ulang halaman login</a> dan coba lagi.', 403);
+        return page(
+          'Permintaan ditolak. <a href="/">Buka ulang halaman login</a> dan coba lagi.',
+          403,
+        );
       if (url.pathname === "/logout") return redirect("", 0);
       if (
         url.pathname !== "/login" ||
@@ -143,17 +149,25 @@ export default {
       )
         return page("Permintaan tidak valid.", 400);
       const form = new URLSearchParams(await req.text());
+      const recruitment = form.get("view") === "recruitment";
       const d = await digest(
         (form.get("email") || "").trim().toLowerCase() +
           "|" +
           (form.get("code") || "").trim(),
       );
       if (!equal(d, env.LOGIN_DIGEST))
-        return login("Email atau kode akses tidak sesuai.");
+        return login("Email atau kode akses tidak sesuai.", recruitment);
       const session = Date.now() + 1800000 + "." + crypto.randomUUID();
-      return redirect(session + "." + (await sign(env, session)), 1800);
+      return redirect(
+        session + "." + (await sign(env, session)),
+        1800,
+        recruitment,
+      );
     }
-    if (req.method !== "GET" || url.pathname !== "/")
+    if (
+      req.method !== "GET" ||
+      !["/", "/recruitment", "/app.js"].includes(url.pathname)
+    )
       return page("Halaman tidak ditemukan.", 404);
     const m = req.headers
       .get("cookie")
@@ -165,7 +179,15 @@ export default {
       Number(m[1].slice(0, 13)) <= Date.now() ||
       !equal(await sign(env, m[1]), m[2])
     )
-      return login();
+      return login("", url.pathname === "/recruitment");
+    if (url.pathname === "/app.js")
+      return new Response(js, {
+        headers: {
+          "content-type": "application/javascript; charset=utf-8",
+          "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
     return dashboard(env);
   },
 };
