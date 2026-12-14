@@ -77,7 +77,7 @@ async function call(env, hash, input) {
         "Neon-Raw-Text-Output": "false",
       },
       body: JSON.stringify({
-        query: "SELECT workspace_core.web_call($1::text,$2::text) AS result",
+        query: "SELECT jojo_workspace_dev.web_call($1::text,$2::text) AS result",
         params: [hash, JSON.stringify(input)],
       }),
       signal: AbortSignal.timeout(12000),

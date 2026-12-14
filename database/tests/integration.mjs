@@ -15,7 +15,7 @@ try {
   async function create() {
     return (
       await db.query(
-        "insert into workspace_core.organization(name) values ('Integration test') returning id",
+        "insert into jojo_workspace_dev.organization(name) values ('Integration test') returning id",
       )
     ).rows[0].id;
   }
@@ -77,7 +77,7 @@ try {
     await db.query("BEGIN");
     await db.query(readFileSync("database/tests/hr-fixture.sql", "utf8"));
     await db.query(readFileSync("database/adapters/jojo_hr.sql", "utf8"));
-    await db.query("INSERT INTO workspace_core.hr_company VALUES (1,$1)", [id]);
+    await db.query("INSERT INTO jojo_workspace_dev.hr_company VALUES (1,$1)", [id]);
     await db.query("COMMIT");
     assert.equal((await search(other, 200)).mapped, false);
     const first = await search(viewer, 200, { query: "kASir" });
@@ -118,35 +118,35 @@ try {
   assert.equal((await call(other, 200)).revision, 0);
   assert.equal((await call(viewer, 200)).mode, "integrated");
   await db.query(
-    "INSERT INTO workspace_core.source_setting VALUES ($1,'hr','test','integrated','attendance')",
+    "INSERT INTO jojo_workspace_dev.source_setting VALUES ($1,'hr','test','integrated','attendance')",
     [id],
   );
   const manual = { revision: 1, active: initial.active, mode: "manual" };
   await call(admin, 409, manual);
   assert.equal((await call(admin, 200)).mode, "integrated");
   await db.query(
-    "DELETE FROM workspace_core.source_setting WHERE organization_id=$1 AND data_key='test'",
+    "DELETE FROM jojo_workspace_dev.source_setting WHERE organization_id=$1 AND data_key='test'",
     [id],
   );
   await call(admin, 200, manual);
   assert.equal(
     (
       await db.query(
-        "select * from workspace_core.module_audit where organization_id=$1",
+        "select * from jojo_workspace_dev.module_audit where organization_id=$1",
         [id],
       )
     ).rowCount,
     2,
   );
   await db.query(
-    "UPDATE workspace_core.account SET role_code='area_manager' WHERE organization_id=$1 AND role_code='owner'",
+    "UPDATE jojo_workspace_dev.users SET role_id=(SELECT id FROM jojo_workspace_dev.roles WHERE code='area_manager') WHERE organization_id=$1 AND role_id=(SELECT id FROM jojo_workspace_dev.roles WHERE code='owner')",
     [id],
   );
   await call(admin, 401);
   if (testHR) {
     await search(admin, 401);
     await db.query(
-      "UPDATE workspace_core.module_setting SET enabled=false WHERE organization_id=$1 AND module_code='hr'",
+      "UPDATE jojo_workspace_dev.module_setting SET enabled=false WHERE organization_id=$1 AND module_code='hr'",
       [id],
     );
     await search(viewer, 403);

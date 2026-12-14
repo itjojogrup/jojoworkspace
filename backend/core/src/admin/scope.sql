@@ -1,7 +1,7 @@
 WITH principal AS (
  SELECT a.id actor,a.organization_id org,a.role_code,m.enabled
- FROM workspace_core.account_session s JOIN workspace_core.account a ON a.id=s.account_id
- JOIN workspace_core.module_setting m ON m.organization_id=a.organization_id AND m.module_code=CASE
+ FROM jojo_workspace_dev.account_session s JOIN jojo_workspace_dev.session_principal a ON a.id=s.account_id
+ JOIN jojo_workspace_dev.module_setting m ON m.organization_id=a.organization_id AND m.module_code=CASE
  WHEN ($2::text::jsonb)->>'action' IN ('recruitment_read','job','stage') THEN 'recruitment' ELSE 'hr' END
  WHERE s.token_hash=decode($1,'hex') AND s.expires_at>clock_timestamp() AND a.enabled
  FOR SHARE OF s,a,m
@@ -10,26 +10,26 @@ WITH principal AS (
 ), input AS (SELECT $2::text::jsonb AS d),
 brands AS (
  SELECT b.id,b.name,b.code FROM jojo_workspace_dev.brands b
- JOIN workspace_core.hr_brand h ON h.brand_id=b.id JOIN auth ON auth.org=h.organization_id WHERE b.is_active=1
+ JOIN jojo_workspace_dev.hr_brand h ON h.brand_id=b.id JOIN auth ON auth.org=h.organization_id WHERE b.is_active=1
 ), companies AS (
  SELECT c.id,c.name,c.brand_id FROM jojo_workspace_dev.companies c JOIN brands b ON b.id=c.brand_id
- JOIN workspace_core.hr_company h ON h.company_id=c.id JOIN auth ON auth.org=h.organization_id WHERE c.is_active=1 AND ($2::text::jsonb)->>'action' NOT IN ('recruitment_read','job','stage')
+ JOIN jojo_workspace_dev.hr_company h ON h.company_id=c.id JOIN auth ON auth.org=h.organization_id WHERE c.is_active=1 AND ($2::text::jsonb)->>'action' NOT IN ('recruitment_read','job','stage')
 ), locations AS (
  SELECT l.id,l.name,l.brand_id,l.timezone_name FROM jojo_workspace_dev.locations l JOIN brands b ON b.id=l.brand_id WHERE l.is_active=1
 ), divisions AS (
- SELECT d.id,d.name FROM jojo_workspace_dev.divisions d JOIN workspace_core.hr_division h ON h.division_id=d.id
+ SELECT d.id,d.name FROM jojo_workspace_dev.divisions d JOIN jojo_workspace_dev.hr_division h ON h.division_id=d.id
  JOIN auth ON auth.org=h.organization_id WHERE d.is_active=1
 ), positions AS (
  SELECT p.id,p.name,p.division_id FROM jojo_workspace_dev.positions p JOIN divisions d ON d.id=p.division_id WHERE p.is_active=1
 ), reasons AS (
  SELECT r.id,r.name FROM jojo_workspace_dev.exit_reasons r
- JOIN workspace_core.hr_event e ON e.action='reason' AND e.entity_id=r.id
+ JOIN jojo_workspace_dev.hr_event e ON e.action='reason' AND e.entity_id=r.id
  JOIN auth ON auth.org=e.organization_id WHERE r.is_active=1 AND ($2::text::jsonb)->>'action'='read'
 ), recruiting AS (
- SELECT auth.org FROM auth JOIN workspace_core.module_setting m ON m.organization_id=auth.org
+ SELECT auth.org FROM auth JOIN jojo_workspace_dev.module_setting m ON m.organization_id=auth.org
  WHERE m.module_code='recruitment' AND m.enabled FOR SHARE OF m
 ), recruiter AS (
- SELECT r.id FROM recruiting g JOIN workspace_core.hr_recruiter h ON h.organization_id=g.org
+ SELECT r.id FROM recruiting g JOIN jojo_workspace_dev.hr_recruiter h ON h.organization_id=g.org
  JOIN auth ON auth.actor=h.account_id JOIN jojo_recruitment_dev.recruiters r ON r.id=h.recruiter_id
  WHERE r.active=1
 ), jobs AS (

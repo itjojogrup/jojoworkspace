@@ -40,17 +40,17 @@ pub fn statement(data: &Value) -> Option<String> {
     let op=match action{
  "brand" if valid(&["code","name"])=>"
  added AS (INSERT INTO jojo_workspace_dev.brands(code,name) SELECT upper(trim(d->>'code')),trim(d->>'name') FROM input,auth RETURNING id),
- changed AS (INSERT INTO workspace_core.hr_brand SELECT id,org FROM added,auth RETURNING brand_id AS id)",
+ changed AS (INSERT INTO jojo_workspace_dev.hr_brand SELECT id,org FROM added,auth RETURNING brand_id AS id)",
  "company" if valid(&["brand","name"])=>"
  added AS (INSERT INTO jojo_workspace_dev.companies(brand_id,name) SELECT id,trim(d->>'name') FROM input,brands WHERE id=(d->>'brand')::int RETURNING id),
- changed AS (INSERT INTO workspace_core.hr_company SELECT id,org FROM added,auth RETURNING company_id AS id)",
+ changed AS (INSERT INTO jojo_workspace_dev.hr_company SELECT id,org FROM added,auth RETURNING company_id AS id)",
  "location" if valid(&["brand","name","zone"])=>"
  changed AS (INSERT INTO jojo_workspace_dev.locations(brand_id,name,timezone_name,timezone_verified)
  SELECT id,trim(d->>'name'),timezone_name,1 FROM input,brands,jojo_workspace_dev.workspace_timezones
  WHERE id=(d->>'brand')::int AND timezone_name=d->>'zone' AND is_active=1 RETURNING id)",
  "division" if has("name")=>"
  added AS (INSERT INTO jojo_workspace_dev.divisions(name) SELECT trim(d->>'name') FROM input,auth RETURNING id),
- changed AS (INSERT INTO workspace_core.hr_division SELECT id,org FROM added,auth RETURNING division_id AS id)",
+ changed AS (INSERT INTO jojo_workspace_dev.hr_division SELECT id,org FROM added,auth RETURNING division_id AS id)",
  "position" if valid(&["division","name"])=>"
  changed AS (INSERT INTO jojo_workspace_dev.positions(division_id,name) SELECT id,trim(d->>'name') FROM input,divisions WHERE id=(d->>'division')::int RETURNING id)",
  "reason" if has("name")=>"
@@ -78,7 +78,7 @@ pub fn statement(data: &Value) -> Option<String> {
  SELECT id,recruiter_id,d->>'from',d->>'to',d->>'reason' FROM advanced,input RETURNING application_id AS id)",
  _=>return None};
     Some(format!("{scope}, {op}, logged AS (
- INSERT INTO workspace_core.hr_event(organization_id,actor_id,action,entity_id,reason,previous_placement,new_placement)
+ INSERT INTO jojo_workspace_dev.hr_event(organization_id,actor_id,action,entity_id,reason,previous_placement,new_placement)
  SELECT org,actor,d->>'action',c.id,CASE WHEN d->>'action' IN ('stage','edit') THEN d->>'reason' END,
  CASE WHEN d->>'action' IN ('edit','exit') THEN jsonb_build_object('company',s.company_id,'position',s.position_id,'location',s.location_id) END,
  CASE WHEN d->>'action' IN ('edit','create') THEN jsonb_build_object('company',d->>'company','position',d->>'position','location',d->>'location') END

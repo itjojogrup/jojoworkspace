@@ -16,7 +16,7 @@ See docs/architecture.md.
 ## Module registry upgrades
 
 Compose runs all numbered SQL migrations in order on a fresh database only.
-For existing volumes, back up first. Check for workspace_core.module_setting,
+For existing volumes, back up first. Check for jojo_workspace_dev.module_setting,
 the guard_source_setting and guard_module_disable triggers, and the
 initialize_modules trigger. Apply only missing migrations in numeric order
 using psql with ON_ERROR_STOP=1 as the schema owner. Stop for inspection
@@ -44,11 +44,11 @@ Without this URL the API uses MODULE_DB_HOST (db), MODULE_DB_PORT (5432),
 MODULE_DB_PASSWORD and the workspace user and database for local testing.
 
 Create accounts from a trusted terminal with the same database configuration
-and a provisioning role. Select the organization UUID from workspace_core.organization.
+and a provisioning role. Select the organization UUID from jojo_workspace_dev.organization.
 For an empty local database create a test organization first.
 
 ```sql
-INSERT INTO workspace_core.organization(name) VALUES ('Local demo') RETURNING id;
+INSERT INTO jojo_workspace_dev.organization(name) VALUES ('Local demo') RETURNING id;
 ```
 
 In Bash, set ORG_ID and EMAIL first. Use a unique email per account.
@@ -81,7 +81,7 @@ rate limits, backup and recovery, and dedicated database credentials.
 
 After migrations 001–005 and the existing jojo_workspace_dev schema, install
 database/adapters/jojo_hr.sql once in a transaction. This optional adapter
-creates workspace_core.hr_company and hr_directory. Grant the API role
+creates jojo_workspace_dev.hr_company and hr_directory. Grant the API role
 SELECT on these two objects. Map each verified company ID to its organization
 UUID in hr_company using a trusted provisioning role. A company may belong
 to only one organization. Unmapped companies and mismatched brands are excluded.
@@ -122,7 +122,7 @@ JOJO adapters. The internal Worker uses the restricted web_call function.
 Enable hr for the organization and sign in as owner or hr. Open Human Resources or Recruitment in the sidebar.
 An owner can create master records including exit reasons. For imported
 records map the intended brands, companies and divisions to the organization
-in workspace_core.hr_brand, hr_company and hr_division before use.
+in jojo_workspace_dev.hr_brand, hr_company and hr_division before use.
 Only exit reasons created through this workflow appear in the form.
 
 Employee transfers require a reason. Reload before retrying a stale edit.

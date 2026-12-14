@@ -48,9 +48,9 @@ pub async fn search(
     let auth = tx
         .query_opt(
             "SELECT a.organization_id::text,a.role_code,m.enabled
- FROM workspace_core.account_session s
- JOIN workspace_core.account a ON a.id=s.account_id
- JOIN workspace_core.module_setting m ON m.organization_id=a.organization_id AND m.module_code='hr'
+ FROM jojo_workspace_dev.account_session s
+ JOIN jojo_workspace_dev.session_principal a ON a.id=s.account_id
+ JOIN jojo_workspace_dev.module_setting m ON m.organization_id=a.organization_id AND m.module_code='hr'
  WHERE s.token_hash=$1 AND a.enabled AND s.expires_at>clock_timestamp() FOR SHARE OF a,s,m",
             &[&hash],
         )
@@ -61,8 +61,8 @@ pub async fn search(
         return Err(Code::FORBIDDEN);
     }
     let org: String = auth.get(0);
-    let mapped=tx.query_one("SELECT EXISTS(SELECT 1 FROM workspace_core.hr_company WHERE organization_id=$1::text::uuid)",&[&org]).await.map_err(|_|DOWN)?.get(0);
-    let result=tx.query("SELECT code,name,company,brand,position_name,location,active FROM workspace_core.hr_directory
+    let mapped=tx.query_one("SELECT EXISTS(SELECT 1 FROM jojo_workspace_dev.hr_company WHERE organization_id=$1::text::uuid)",&[&org]).await.map_err(|_|DOWN)?.get(0);
+    let result=tx.query("SELECT code,name,company,brand,position_name,location,active FROM jojo_workspace_dev.hr_directory
  WHERE organization_id=$1::text::uuid AND ($2::boolean IS NULL OR active=$2)
  AND strpos(lower(concat_ws(' ',code,name,company,brand,position_name,location)),lower($3))>0
  ORDER BY name,id LIMIT 21 OFFSET $4::integer",&[&org,&input.active,&input.query.trim(),&(input.page*20)]).await.map_err(|_|DOWN)?;

@@ -29,8 +29,8 @@ walaupun semua modul dimatikan.
 - [Operations Control Center](https://www.figma.com/design/j55BShBqjxCwXVoHhbaDbR/Untitled?node-id=2409-1384)
   menjadi acuan papan empat tahap. Tahap terakhir menandai tugas selesai.
 
-Pengajuan administratif tersimpan di workspace_core.work_item dan jejak
-perubahan di workspace_core.work_event. Persetujuan tugas tidak mengubah
+Pengajuan administratif tersimpan di jojo_workspace_dev.work_item dan jejak
+perubahan di jojo_workspace_dev.work_event. Persetujuan tugas tidak mengubah
 tabel transaksi khusus tiap modul. Hindari nominal gaji atau data identitas di
 kolom bebas. Hanya Owner dan HR dapat membaca papan lintas pengguna dalam
 organisasinya. Akun internal lain hanya dapat memakai Self-Service untuk

@@ -25,7 +25,7 @@ async fn main() -> Result<(), String> {
         .map_err(|_| "Hash failed")?
         .to_string();
     let db = db::connect().await.map_err(|_| "Connection failed")?;
-    db.execute("INSERT INTO workspace_core.account(organization_id,email,role_code,password_hash) VALUES($1::text::uuid,lower(trim($2)),$3,$4)",&[&args[1],&args[2],&args[3],&hash]).await.map_err(|_|"Account creation failed. Check organization, unique email, role and permissions.")?;
+    db.execute("INSERT INTO jojo_workspace_dev.users(organization_id,email,role_id,password_hash,name) VALUES($1::text::uuid,lower(trim($2)),(SELECT id FROM jojo_workspace_dev.roles WHERE code=$3),$4,left(trim($2),120))",&[&args[1],&args[2],&args[3],&hash]).await.map_err(|_|"Account creation failed. Check organization, unique email, role and permissions.")?;
     println!("Account created");
     Ok(())
 }

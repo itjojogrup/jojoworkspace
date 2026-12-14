@@ -51,7 +51,7 @@ async fn handle(headers: HeaderMap, change: Option<Change>) -> Reply {
     let row = tx
         .query_opt(
             "SELECT o.id::text,o.name,o.module_revision,a.id::text,a.role_code='owner',a.role_code
- FROM workspace_core.account_session s JOIN workspace_core.account a ON a.id=s.account_id JOIN workspace_core.organization o ON o.id=a.organization_id
+ FROM jojo_workspace_dev.account_session s JOIN jojo_workspace_dev.session_principal a ON a.id=s.account_id JOIN jojo_workspace_dev.organization o ON o.id=a.organization_id
  WHERE a.enabled AND s.token_hash=$1 AND s.expires_at>clock_timestamp() FOR UPDATE OF o FOR SHARE OF s,a",
             &[&hash],
         )
@@ -69,12 +69,12 @@ async fn handle(headers: HeaderMap, change: Option<Change>) -> Reply {
         mode: "manual".into(),
     };
     let mut known = vec![];
-    for r in tx.query("SELECT module_code,enabled FROM workspace_core.module_setting WHERE organization_id=$1::text::uuid ORDER BY module_code",&[&org]).await.map_err(failure)? {
+    for r in tx.query("SELECT module_code,enabled FROM jojo_workspace_dev.module_setting WHERE organization_id=$1::text::uuid ORDER BY module_code",&[&org]).await.map_err(failure)? {
  let code:String=r.get(0);
  if r.get::<_,bool>(1){view.active.push(code.clone());}
  known.push(code);
  }
-    if let Some(src)=tx.query_opt("SELECT mode,source_module FROM workspace_core.source_setting WHERE organization_id=$1::text::uuid AND target_module='finance' AND data_key='overtime'",&[&org]).await.map_err(failure)?{
+    if let Some(src)=tx.query_opt("SELECT mode,source_module FROM jojo_workspace_dev.source_setting WHERE organization_id=$1::text::uuid AND target_module='finance' AND data_key='overtime'",&[&org]).await.map_err(failure)?{
  view.mode=src.get(0);
  if src.get::<_,Option<String>>(1).is_some_and(|s|s!="attendance"){return Err(Code::CONFLICT);}
  }
@@ -98,20 +98,20 @@ async fn handle(headers: HeaderMap, change: Option<Change>) -> Reply {
             _ => return Err(Code::BAD_REQUEST),
         };
         // Enable sources before connecting. Disconnect integrations before disabling sources.
-        tx.execute("UPDATE workspace_core.module_setting SET enabled=true WHERE organization_id=$1::text::uuid AND NOT enabled AND module_code=ANY($2)",&[&org,&next.active]).await.map_err(failure)?;
+        tx.execute("UPDATE jojo_workspace_dev.module_setting SET enabled=true WHERE organization_id=$1::text::uuid AND NOT enabled AND module_code=ANY($2)",&[&org,&next.active]).await.map_err(failure)?;
         if next.mode != view.mode {
             if !on("finance") && !view.active.iter().any(|s| s == "finance") {
                 return Err(Code::CONFLICT);
             }
-            tx.execute("INSERT INTO workspace_core.source_setting VALUES ($1::text::uuid,'finance','overtime',$2,$3)
+            tx.execute("INSERT INTO jojo_workspace_dev.source_setting VALUES ($1::text::uuid,'finance','overtime',$2,$3)
  ON CONFLICT(organization_id,target_module,data_key) DO UPDATE SET mode=excluded.mode,source_module=excluded.source_module",&[&org,&next.mode,&source]).await.map_err(failure)?;
         }
-        tx.execute("UPDATE workspace_core.module_setting SET enabled=false WHERE organization_id=$1::text::uuid AND enabled AND NOT(module_code=ANY($2))",&[&org,&next.active]).await.map_err(failure)?;
-        tx.execute("UPDATE workspace_core.organization SET module_revision=module_revision+1 WHERE id=$1::text::uuid",&[&org]).await.map_err(failure)?;
+        tx.execute("UPDATE jojo_workspace_dev.module_setting SET enabled=false WHERE organization_id=$1::text::uuid AND enabled AND NOT(module_code=ANY($2))",&[&org,&next.active]).await.map_err(failure)?;
+        tx.execute("UPDATE jojo_workspace_dev.organization SET module_revision=module_revision+1 WHERE id=$1::text::uuid",&[&org]).await.map_err(failure)?;
         view.revision += 1;
         view.mode = next.mode;
         view.active = next.active;
-        tx.execute("INSERT INTO workspace_core.module_audit(organization_id,revision,actor_id,active,overtime_mode) VALUES($1::text::uuid,$2,$3::text::uuid,$4,$5)",&[&org,&view.revision,&actor,&view.active,&view.mode]).await.map_err(failure)?;
+        tx.execute("INSERT INTO jojo_workspace_dev.module_audit(organization_id,revision,actor_id,active,overtime_mode) VALUES($1::text::uuid,$2,$3::text::uuid,$4,$5)",&[&org,&view.revision,&actor,&view.active,&view.mode]).await.map_err(failure)?;
     }
     tx.commit().await.map_err(failure)?;
     Ok(([("cache-control", "no-store")], Json(view)))

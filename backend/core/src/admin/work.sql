@@ -1,20 +1,20 @@
 WITH input AS (SELECT $2::text::jsonb AS d),
 allowed AS (
  SELECT a.id actor,a.organization_id org,a.role_code role,m.module_code code,d
- FROM input JOIN workspace_core.account_session s ON s.token_hash=decode($1,'hex')
- JOIN workspace_core.account a ON a.id=s.account_id
- JOIN workspace_core.module_setting m ON m.organization_id=a.organization_id AND m.module_code=d->>'module'
+ FROM input JOIN jojo_workspace_dev.account_session s ON s.token_hash=decode($1,'hex')
+ JOIN jojo_workspace_dev.session_principal a ON a.id=s.account_id
+ JOIN jojo_workspace_dev.module_setting m ON m.organization_id=a.organization_id AND m.module_code=d->>'module'
  WHERE s.expires_at>clock_timestamp() AND a.enabled AND m.enabled
  AND (a.role_code IN ('owner','hr') OR m.module_code='self_service')
  FOR SHARE OF s,a,m
 ), added AS (
- INSERT INTO workspace_core.work_item(organization_id,module_code,author,kind,title,scope,due,note,target,actual)
+ INSERT INTO jojo_workspace_dev.work_item(organization_id,module_code,author,kind,title,scope,due,note,target,actual)
  SELECT org,code,actor,d->>'kind',trim(d->>'title'),trim(d->>'scope'),(d->>'due')::date,
  coalesce(trim(d->>'note'),''),nullif(d->>'target','')::numeric,nullif(d->>'actual','')::numeric
  FROM allowed WHERE d->>'action'='work_create'
  RETURNING id,revision,state
 ), edited AS (
- UPDATE workspace_core.work_item w SET title=trim(d->>'title'),scope=trim(d->>'scope'),
+ UPDATE jojo_workspace_dev.work_item w SET title=trim(d->>'title'),scope=trim(d->>'scope'),
  due=(d->>'due')::date,note=coalesce(trim(d->>'note'),''),
  target=nullif(d->>'target','')::numeric,actual=nullif(d->>'actual','')::numeric,
  revision=w.revision+1,updated_at=now()
@@ -23,7 +23,7 @@ allowed AS (
  AND w.author=actor AND w.state='draft' AND w.kind=d->>'kind'
  RETURNING w.id,w.revision,w.state
 ), changed AS (
- UPDATE workspace_core.work_item w SET state=d->>'to',revision=w.revision+1,updated_at=now()
+ UPDATE jojo_workspace_dev.work_item w SET state=d->>'to',revision=w.revision+1,updated_at=now()
  FROM allowed WHERE d->>'action'='work_move' AND w.id=(d->>'id')::uuid
  AND w.organization_id=org AND w.module_code=code AND w.revision=(d->>'revision')::integer
  AND ((w.state='draft' AND d->>'to'='review' AND w.author=actor)
@@ -32,14 +32,14 @@ allowed AS (
  OR (w.state='approved' AND d->>'to'='done' AND role IN ('hr','owner')))
  RETURNING w.id,w.revision,w.state
 ), logged AS (
- INSERT INTO workspace_core.work_event(item_id,revision,actor,state)
+ INSERT INTO jojo_workspace_dev.work_event(item_id,revision,actor,state)
  SELECT id,revision,actor,state FROM (SELECT * FROM added UNION ALL SELECT * FROM edited UNION ALL SELECT * FROM changed) changes CROSS JOIN allowed
  RETURNING item_id
 )
 SELECT CASE WHEN d->>'action'='work_list' THEN jsonb_build_object('items',coalesce((
  SELECT jsonb_agg(x ORDER BY x.updated_at DESC,x.id) FROM (
  SELECT id,title,scope,kind,due,note,target::text,actual::text,state,revision,updated_at,author=actor AS mine
- FROM workspace_core.work_item WHERE organization_id=org AND module_code=code
+ FROM jojo_workspace_dev.work_item WHERE organization_id=org AND module_code=code
  AND (role IN ('owner','hr') OR author=actor)
  ORDER BY updated_at DESC,id LIMIT 51 OFFSET coalesce((d->>'page')::integer,0)*50
  ) x),'[]'::jsonb)) ELSE (SELECT jsonb_build_object('id',item_id) FROM logged) END::text

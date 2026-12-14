@@ -14,7 +14,7 @@ try {
   async function create() {
     return (
       await db.query(
-        "insert into workspace_core.organization(name) values ('Integration test') returning id",
+        "insert into jojo_workspace_dev.organization(name) values ('Integration test') returning id",
       )
     ).rows[0].id;
   }
@@ -133,11 +133,11 @@ try {
     )
   ).rows[0].id;
   await db.query(
-    "insert into workspace_core.hr_recruiter select id,organization_id,$2 from workspace_core.account where organization_id=$1 and role_code='owner'",
+    "insert into jojo_workspace_dev.hr_recruiter select id,organization_id,$2 from jojo_workspace_dev.session_principal where organization_id=$1 and role_code='owner'",
     [id, rec],
   );
   await db.query(
-    "update workspace_core.module_setting set enabled=true where module_code='recruitment' and organization_id=$1",
+    "update jojo_workspace_dev.module_setting set enabled=true where module_code='recruitment' and organization_id=$1",
     [id],
   );
   await request(viewer, "job", jobData, 403);
@@ -164,14 +164,14 @@ try {
   assert.equal(
     (
       await db.query(
-        "select count(*) from workspace_core.hr_event where organization_id=$1",
+        "select count(*) from jojo_workspace_dev.hr_event where organization_id=$1",
         [id],
       )
     ).rows[0].count,
     "14",
   );
   await db.query(
-    "update workspace_core.module_setting set enabled=false where module_code='hr' and organization_id=$1",
+    "update jojo_workspace_dev.module_setting set enabled=false where module_code='hr' and organization_id=$1",
     [id],
   );
   await request(admin, "read", {}, 403);
