@@ -1,0 +1,9 @@
+name = "jojo-workspace-pilot"
+main = "worker.mjs"
+account_id = "f0a4264a9c143a08610fba4884912ca5"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+[[services]]
+binding = "API"
+service = "workspace-api-dev"

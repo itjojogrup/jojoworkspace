@@ -1,0 +1,46 @@
+import worker from "./worker.mjs";
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+const code = randomUUID(),
+  email = "test@example.invalid";
+const env = {
+  LOGIN_DIGEST: createHash("sha256")
+    .update(email + "|" + code)
+    .digest("hex"),
+  SESSION_KEY: randomUUID(),
+  PILOT_DATABASE_URL: "fixture",
+  API: { fetch: async () => Response.json(Array(8).fill({})) },
+};
+const origin = "https://localhost";
+const login = (value, host = origin) =>
+  worker.fetch(
+    new Request(origin + "/login", {
+      method: "POST",
+      headers: { origin: host, "content-length": "100" },
+      body: new URLSearchParams({ email, code: value }),
+    }),
+    env,
+  );
+const get = (cookie) =>
+  worker.fetch(new Request(origin, { headers: { cookie } }), env);
+globalThis.fetch = async () =>
+  Response.json({
+    rows: [{ name: "Test <b>", job: "QA", code: "UJI", location: "A" }],
+  });
+assert.match(await (await get("")).text(), /Masuk ke Workspace/);
+assert.equal((await login("wrong")).status, 401);
+assert.equal((await login(code, "https://another.invalid")).status, 403);
+const res = await login(code);
+assert.equal(res.status, 303);
+const cookie = res.headers.get("set-cookie").split(";")[0];
+assert.match(await (await get(cookie)).text(), /Test &lt;b&gt;/);
+assert.match(await (await get(cookie + "1")).text(), /Masuk ke Workspace/);
+const exit = await worker.fetch(
+  new Request(origin + "/logout", {
+    method: "POST",
+    headers: { origin, cookie },
+  }),
+  env,
+);
+assert.match(exit.headers.get("set-cookie"), /Max-Age=0/);
+console.log("Pilot tests passed");

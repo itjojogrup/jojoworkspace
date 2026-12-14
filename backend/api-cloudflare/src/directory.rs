@@ -35,7 +35,7 @@ async fn query(env: &Env, hash: String, search: Search) -> Result<Value> {
     let body = json!({"query":include_str!("directory.sql"),"params":[hash,search.active.map(|b|b.to_string()),search.query.trim(),(search.page*20).to_string()]});
     let mut init = RequestInit::new();
     init.with_method(Method::Post)
-        .with_redirect(RequestRedirect::Error)
+        .with_redirect(RequestRedirect::Manual)
         .with_headers(headers)
         .with_body(Some(body.to_string().into()));
     let req = Request::new_with_init(&format!("https://api.{domain}/sql"), &init)?;
