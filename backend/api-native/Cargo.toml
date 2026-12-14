@@ -9,3 +9,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 tokio-postgres = "0.7"
 serde = {version="1",features=["derive"]}
 sha2 = "0.10"
+argon2 = "0.5"
+rand_core = { version="0.6", features=["getrandom"] }
+postgres-native-tls = "0.5"
+native-tls = "0.2"

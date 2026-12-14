@@ -4,7 +4,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tokio_postgres::{Error, NoTls};
+use tokio_postgres::Error;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -20,6 +20,7 @@ pub struct View {
     active: Vec<String>,
     mode: String,
     manage: bool,
+    role: String,
 }
 type Reply = Result<([(&'static str, &'static str); 1], Json<View>), Code>;
 
@@ -45,33 +46,13 @@ async fn handle(headers: HeaderMap, change: Option<Change>) -> Reply {
         .filter(|v| v.len() == 64 && v.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or(Code::UNAUTHORIZED)?;
     let hash = Sha256::digest(token.as_bytes()).to_vec();
-    let password = std::env::var("MODULE_DB_PASSWORD")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .ok_or(Code::SERVICE_UNAVAILABLE)?;
-    let (mut db, conn) = tokio_postgres::Config::new()
-        .host(&std::env::var("MODULE_DB_HOST").unwrap_or_else(|_| "db".into()))
-        .port(
-            std::env::var("MODULE_DB_PORT")
-                .unwrap_or_else(|_| "5432".into())
-                .parse()
-                .map_err(|_| Code::SERVICE_UNAVAILABLE)?,
-        )
-        .user("workspace")
-        .dbname("workspace")
-        .password(password)
-        .connect(NoTls)
-        .await
-        .map_err(failure)?;
-    tokio::spawn(async move {
-        let _ = conn.await;
-    });
+    let mut db = crate::db::connect().await?;
     let tx = db.transaction().await.map_err(failure)?;
     let row = tx
         .query_opt(
-            "SELECT o.id::text,o.name,o.module_revision,s.actor_id::text,s.can_manage
- FROM workspace_core.module_session s JOIN workspace_core.organization o ON o.id=s.organization_id
- WHERE s.token_hash=$1 AND s.expires_at>clock_timestamp() FOR UPDATE OF o FOR SHARE OF s",
+            "SELECT o.id::text,o.name,o.module_revision,a.id::text,a.role_code='owner',a.role_code
+ FROM workspace_core.account_session s JOIN workspace_core.account a ON a.id=s.account_id JOIN workspace_core.organization o ON o.id=a.organization_id
+ WHERE a.enabled AND s.token_hash=$1 AND s.expires_at>clock_timestamp() FOR UPDATE OF o FOR SHARE OF s,a",
             &[&hash],
         )
         .await
@@ -81,6 +62,7 @@ async fn handle(headers: HeaderMap, change: Option<Change>) -> Reply {
     let actor: String = row.get(3);
     let mut view = View {
         organization: row.get(1),
+        role: row.get(5),
         revision: row.get(2),
         manage: row.get(4),
         active: vec![],

@@ -11,6 +11,7 @@ services:
   api:
     environment:
       MODULE_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      WORKSPACE_DATABASE_URL: ${WORKSPACE_DATABASE_URL:-}
     build:
       context: .
       dockerfile: deployment/native/api.Dockerfile

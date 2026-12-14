@@ -31,11 +31,50 @@ export default function Page() {
 
   const [session, setSession] = useState<{
     token: string;
+    role: string;
     revision: number;
     organization: string;
     manage: boolean;
   } | null>(null);
   const [busy, setBusy] = useState(false);
+  async function login(form: FormData) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(form)),
+      });
+      if (!res.ok) {
+        setStatus(
+          res.status === 401
+            ? "Email atau kata sandi salah, atau akun terkunci."
+            : "Layanan masuk belum tersedia. Coba lagi.",
+        );
+        return;
+      }
+      await sync((await res.json()).token);
+    } catch {
+      setStatus("Koneksi gagal. Coba lagi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function logout() {
+    if (!session) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/session", {
+        method: "DELETE",
+        headers: { authorization: "Bearer " + session.token },
+      });
+      if (!res.ok) throw Error();
+      location.reload();
+    } catch {
+      setStatus("Gagal menutup sesi di server. Coba lagi.");
+      setBusy(false);
+    }
+  }
   async function sync(token: string, next?: Settings) {
     setBusy(true);
     try {
@@ -51,6 +90,10 @@ export default function Page() {
         cache: "no-store",
       });
       if (!res.ok) {
+        if (res.status === 401) {
+          setSession(null);
+          setSettings(defaults);
+        }
         setStatus(
           res.status === 409
             ? "Versi atau dependensi berubah. Muat ulang data perusahaan."
@@ -65,6 +108,7 @@ export default function Page() {
       setSession({
         token,
         revision: data.revision,
+        role: data.role,
         organization: data.organization,
         manage: data.manage,
       });
@@ -135,15 +179,18 @@ export default function Page() {
               ? session.manage
                 ? "Perubahan langsung disimpan untuk perusahaan ini."
                 : "Akses hanya baca."
-              : "Pratinjau lokal. Masukkan token sesi untuk membuka data perusahaan."}
+              : "Pratinjau lokal. Masuk dengan akun kerja untuk membuka data perusahaan."}
           </p>
           <div className="access">
             {session ? (
               <>
+                <strong>
+                  {session.role.replaceAll("_", " ").toUpperCase()}
+                </strong>
                 <button disabled={busy} onClick={() => sync(session.token)}>
                   Muat ulang
                 </button>
-                <button disabled={busy} onClick={() => location.reload()}>
+                <button disabled={busy} onClick={logout}>
                   Keluar
                 </button>
               </>
@@ -152,21 +199,27 @@ export default function Page() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   const f = e.currentTarget;
-                  const token = String(new FormData(f).get("token")).trim();
+                  login(new FormData(f));
                   f.reset();
-                  sync(token);
                 }}
               >
                 <input
-                  type="password"
-                  name="token"
-                  aria-label="Token sesi"
-                  placeholder="Token sesi"
                   required
-                  autoComplete="off"
-                  pattern="[0-9a-fA-F]{64}"
+                  type="email"
+                  name="email"
+                  placeholder="Email kerja"
+                  aria-label="Email kerja"
+                  autoComplete="username"
                 />
-                <button disabled={busy}>Hubungkan</button>
+                <input
+                  required
+                  type="password"
+                  name="password"
+                  placeholder="Kata sandi"
+                  aria-label="Kata sandi"
+                  autoComplete="current-password"
+                />
+                <button disabled={busy}>Masuk</button>
               </form>
             )}
           </div>

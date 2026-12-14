@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import pg from "pg";
 import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
@@ -17,18 +18,35 @@ try {
       )
     ).rows[0].id;
   }
-  async function issue(id, manage) {
-    const token = randomBytes(32).toString("hex");
-    await db.query(
-      "insert into workspace_core.module_session values(sha256(convert_to($1,'UTF8')),$2,gen_random_uuid(),$3,now()+interval '5 minutes')",
-      [token, id, manage],
-    );
-    return token;
+  const url = "http://127.0.0.1:3000/api/session";
+  const password = randomBytes(24).toString("hex");
+  async function issue(id, role) {
+    const email = randomBytes(12).toString("hex") + "@example.invalid";
+    execFileSync("target/debug/create-account", [id, email, role], {
+      input: password,
+      env: {
+        ...process.env,
+        WORKSPACE_DATABASE_URL: "",
+        MODULE_DB_HOST: "127.0.0.1",
+        MODULE_DB_PORT: process.env.TEST_PORT || "55433",
+        MODULE_DB_PASSWORD: process.env.POSTGRES_PASSWORD || "local-test",
+      },
+    });
+    const login = (password) =>
+      fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+    assert.equal((await login("invalid")).status, 401);
+    const res = await login(password);
+    assert.equal(res.status, 200);
+    return (await res.json()).token;
   }
   const id = await create(),
-    admin = await issue(id, true),
-    viewer = await issue(id, false),
-    other = await issue(await create(), true);
+    admin = await issue(id, "owner"),
+    viewer = await issue(id, "hr"),
+    other = await issue(await create(), "owner");
   async function call(token, status, body) {
     const res = await fetch("http://127.0.0.1:3000/api/modules", {
       headers: {
@@ -50,6 +68,15 @@ try {
     mode: "integrated",
   };
   await call(viewer, 403, change);
+  for (const role of [
+    "operations_manager",
+    "area_manager",
+    "outlet_supervisor",
+  ]) {
+    const token = await issue(id, role);
+    assert.equal((await call(token, 200)).role, role);
+    await call(token, 403, change);
+  }
   await call(admin, 200, change);
   await call(admin, 409, change);
   await call(admin, 400, { ...change, revision: 1, active: initial.active });
@@ -76,6 +103,21 @@ try {
     ).rowCount,
     2,
   );
+  await db.query(
+    "UPDATE workspace_core.account SET role_code='area_manager' WHERE organization_id=$1 AND role_code='owner'",
+    [id],
+  );
+  await call(admin, 401);
+  assert.equal(
+    (
+      await fetch(url, {
+        method: "DELETE",
+        headers: { authorization: "Bearer " + viewer },
+      })
+    ).status,
+    204,
+  );
+  await call(viewer, 401);
   console.log("Integration passed");
 } finally {
   await db.end();

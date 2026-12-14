@@ -30,41 +30,49 @@ disabled. This does not synchronize the browser preview with PostgreSQL.
 Run isolated PostgreSQL tests with Node 22+ in database/tests using
 `npm ci && npm test`. PGlite runs the migrations in memory without credentials.
 
-## Local module integration
+## Account access and development databases
 
-Apply migration 004 after 003. Use an isolated development database only.
-Compose uses a privileged development account and a private network without
-TLS. Do not connect this setup to Neon or expose it publicly. Production
-still requires identity login, session lifecycle, TLS, least-privilege
-database roles, connection pooling and request limits.
+Apply 004 and 005 in order after 003. The native API ignores legacy
+module_session tokens. Use an isolated development DB. Compose uses a
+privileged local database account on a private network. Keep ports on loopback.
 
-For a disposable test organization run this once in a private psql terminal
-connected to the local workspace database. It prints a 15-minute edit token.
-Use false instead of true for read-only access. Never share or log the token.
+For Neon set WORKSPACE_DATABASE_URL in the server secret environment to the
+development PostgreSQL URL with sslmode=require. The Rust connector requires
+TLS and validates the certificate and hostname. Use a dedicated runtime
+role with limited grants. Never place this URL in frontend variables.
+Without this URL the API uses MODULE_DB_HOST (db), MODULE_DB_PORT (5432),
+MODULE_DB_PASSWORD and the workspace user and database for local testing.
+
+Create accounts from a trusted terminal with the same database configuration
+and a provisioning role. Select the organization UUID from workspace_core.organization.
+For an empty local database create a test organization first.
 
 ```sql
-WITH org AS (
- INSERT INTO workspace_core.organization(name) VALUES ('Local demo') RETURNING id
-), secret AS MATERIALIZED (
- SELECT replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') AS token
-), issued AS (
- INSERT INTO workspace_core.module_session
- SELECT sha256(convert_to(token,'UTF8')), id, gen_random_uuid(), true,
-        now()+interval '15 minutes' FROM org CROSS JOIN secret RETURNING actor_id
-)
-SELECT token FROM secret CROSS JOIN issued;
+INSERT INTO workspace_core.organization(name) VALUES ('Local demo') RETURNING id;
 ```
 
-Enter the token at localhost:3000. The browser keeps it in memory until
-reload or exit. Exit clears the local session only. For early revocation
-delete the corresponding module_session row. GET and PUT /api/modules proxy
-to native /modules. Writes use the revision returned by GET. All writers must
-use this API for conflict detection and audit. If Finance is inactive,
-reactivate it before disconnecting its existing attendance integration.
+In Bash, set ORG_ID and EMAIL first. Use a unique email per account.
+The CLI only inserts new accounts. Existing accounts are never promoted.
 
-For the HTTP integration test use disposable local PostgreSQL with migrations
-001–004 applied, workspace user/database, port 55433 (or TEST_PORT), and
-POSTGRES_PASSWORD. Start the native API with MODULE_DB_HOST=127.0.0.1,
-MODULE_DB_PORT matching TEST_PORT and MODULE_DB_PASSWORD matching the DB
-password. Start Next on port 3000. In database/tests run npm ci and
-node integration.mjs. The test creates fixture organizations and audit rows.
+```bash
+read -rs -p 'New password (12–512 bytes) ' account_password
+printf '%s\n' "$account_password" | cargo run -q -p workspace-api-native --bin create-account -- "$ORG_ID" "$EMAIL" owner
+unset account_password
+```
+
+Only owner can edit module settings. The hr, operations_manager, area_manager
+and outlet_supervisor roles can read them. These rules cover module settings
+only. Log in at localhost:3000. Preview changes never upload automatically.
+Five failed sign-ins lock the account for 15 minutes. Sessions last 30 minutes.
+Use Keluar to revoke the session. Refresh drops the browser token only.
+Role, password, email, organization or enabled changes revoke existing sessions.
+
+To test, use a disposable local PostgreSQL database on port 55433 (or TEST_PORT)
+with migrations 001–005, workspace user/database and POSTGRES_PASSWORD.
+Build with cargo build -p workspace-api-native. Run workspace-api-native with
+matching local configuration and Next on 3000. From repo root run
+npm ci --prefix database/tests and node database/tests/integration.mjs.
+The test creates fixture accounts, organizations and audit records.
+
+Production rollout still requires access policy review, HTTPS, operational
+rate limits, backup and recovery, and dedicated database credentials.

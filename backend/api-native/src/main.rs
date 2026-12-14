@@ -1,8 +1,14 @@
+mod auth;
+mod db;
 mod modules;
 use axum::{routing::get, Json, Router};
 #[tokio::main]
 async fn main() {
     let app = Router::new()
+        .route(
+            "/session",
+            axum::routing::post(auth::login).delete(auth::logout),
+        )
         .route("/modules", get(modules::read).put(modules::write))
         .route("/health", get(|| async { "ok" }))
         .route(
