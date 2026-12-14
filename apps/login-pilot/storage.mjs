@@ -1,0 +1,66 @@
+// Deploy only on the R2 account. No public reads, listing, or arbitrary keys.
+const enc = new TextEncoder();
+const hex = (bytes) =>
+  Array.from(new Uint8Array(bytes), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+export default {
+  async fetch(req, env) {
+    const deny = () => new Response(null, { status: 403 });
+    const path = new URL(req.url).pathname,
+      ts = req.headers.get("x-time"),
+      sig = req.headers.get("x-signature");
+    if (
+      !env.DOC_SECRET ||
+      !/^\/workspace\/v1\/(ktp|cv|logo)\/[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(
+        path,
+      ) ||
+      !["GET", "PUT", "DELETE"].includes(req.method) ||
+      !/^\d{13}$/.test(ts) ||
+      Math.abs(Date.now() - Number(ts)) > 60000 ||
+      !/^[a-f0-9]{64}$/.test(sig)
+    )
+      return deny();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(env.DOC_SECRET),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    const expected = req.headers.get("x-content") || "";
+    if (
+      !(await crypto.subtle.verify(
+        "HMAC",
+        key,
+        Uint8Array.from(sig.match(/../g), (s) => parseInt(s, 16)),
+        enc.encode([req.method, path, ts, expected].join("\n")),
+      ))
+    )
+      return deny();
+    const name = path.slice(1);
+    if (req.method === "PUT") {
+      if (!(Number(req.headers.get("content-length")) <= 5242880))
+        return deny();
+      const bytes = await req.arrayBuffer();
+      if (
+        !bytes.byteLength ||
+        bytes.byteLength > 5242880 ||
+        hex(await crypto.subtle.digest("SHA-256", bytes)) !== expected
+      )
+        return deny();
+      await env.DOCS.put(name, bytes);
+    } else if (req.method === "DELETE") await env.DOCS.delete(name);
+    else {
+      const obj = await env.DOCS.get(name);
+      return new Response(obj?.body || null, {
+        status: obj ? 200 : 404,
+        headers: {
+          "cache-control": "private, no-store",
+          "content-type": "application/octet-stream",
+        },
+      });
+    }
+    return new Response(null, { status: 204 });
+  },
+};

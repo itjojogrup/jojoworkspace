@@ -119,6 +119,7 @@ function redirect(token = "", rec = false) {
 }
 
 const requirements = {
+  hire_candidates: "",
   employee_profile: "id revision",
   read: "",
   recruitment_read: "",
@@ -182,6 +183,14 @@ export default {
           if (hash) await call(env, hash, { action: "logout" });
           return redirect();
         }
+        if (
+          path === "/api/admin" &&
+          req.headers.get("content-type")?.startsWith("multipart/form-data")
+        ) {
+          if (Number(req.headers.get("content-length") || 99999999) > 10551296)
+            return api(null, 413);
+          return await documents(req, env, hash);
+        }
         if (Number(req.headers.get("content-length") || 99999) > 16384)
           return api(null, 413);
         const type = req.headers.get("content-type") || "";
@@ -189,7 +198,7 @@ export default {
           if (!hash) return api(null, 401);
           if (!type.startsWith("application/json")) return api(null, 415);
           const body = await req.json().catch(() => null);
-          if (!valid(body)) return api(null, 400);
+          if (!valid(body) || !cleanPaths(body)) return api(null, 400);
           if (
             ["edit", "create"].includes(body.action) &&
             !(await protectEmployee(body, env))
@@ -248,6 +257,29 @@ export default {
         return redirect(fresh, recruit);
       }
       if (req.method !== "GET") return api(null, 405);
+      if (path === "/document" && hash) {
+        const id = url.searchParams.get("id"),
+          kind = url.searchParams.get("kind");
+        if (!/^\d+$/.test(id) || !["ktp", "cv", "logo"].includes(kind))
+          return api(null, 400);
+        const doc = await call(env, hash, { action: "document", id, kind });
+        if (!doc?.path) return api(null, 404);
+        const result = await storage(env, "GET", doc.path);
+        return new Response(result.body, {
+          headers: {
+            "cache-control": "private, no-store",
+            "content-type": "application/octet-stream",
+            "content-disposition":
+              "attachment; filename=" +
+              kind +
+              "-" +
+              id +
+              "." +
+              doc.path.split(".").pop(),
+            "x-content-type-options": "nosniff",
+          },
+        });
+      }
       if (path === "/health")
         return api(await call(env, "", { action: "health" }));
       if (path === "/app.js")
@@ -265,7 +297,7 @@ export default {
         : null;
       if (!profile) return login("", rec, path === "/activate");
       return page(
-        `<div id="preview" data-profile="${esc(JSON.stringify(profile))}"></div><script src="/app.js"></script>`,
+        `<div id="preview" data-profile="${esc(JSON.stringify({ ...profile, documents: !!env.DOC_SECRET }))}"></div><script src="/app.js"></script>`,
       );
     } catch (e) {
       if (path === "/api/admin" || path === "/health")
@@ -329,4 +361,90 @@ async function protectEmployee(body, env) {
       body.nik_hash = await sign(secret, "employee/nik/v1/" + value);
   }
   return true;
+}
+
+async function storage(env, method, path, bytes) {
+  if (
+    !env.DOC_SECRET ||
+    !/^workspace\/v1\/(ktp|cv|logo)\/[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(path)
+  )
+    throw Error("offline");
+  const ts = String(Date.now()),
+    sum = bytes ? hex(await crypto.subtle.digest("SHA-256", bytes)) : "";
+  const signature = await sign(
+    { WEB_PEPPER: env.DOC_SECRET },
+    [method, "/" + path, ts, sum].join("\n"),
+  );
+  const response = await fetch(
+    "https://jojo-r2-private.rizkywhaqiqi.workers.dev/" + path,
+    {
+      method,
+      body: bytes,
+      redirect: "manual",
+      headers: { "x-time": ts, "x-signature": signature, "x-content": sum },
+    },
+  );
+  if (!response.ok) throw Error("offline");
+  return response;
+}
+async function documents(req, env, hash) {
+  if (!hash) return api(null, 401);
+  const session = await call(env, hash, { action: "session" });
+  if (session?.role !== "owner" || !session.active.includes("hr"))
+    return api(null, 403);
+  const data = await req.formData(),
+    body = JSON.parse(data.get("payload"));
+  if (
+    !valid(body) ||
+    !["create", "edit", "company"].includes(body.action) ||
+    !cleanPaths(body)
+  )
+    return api(null, 400);
+  if (body.action !== "company" && !(await protectEmployee(body, env)))
+    return api(null, 400);
+  const uploads = [];
+  for (const [key, field] of body.action === "company"
+    ? [["logo", "letterhead_logo_path"]]
+    : [
+        ["ktp", "ktp_photo_path"],
+        ["cv", "cv_file_path"],
+      ]) {
+    const file = data.get(key);
+    if (!file) continue;
+    if (!file.size || file.size > 5242880) return api(null, 400);
+    const bytes = await file.arrayBuffer(),
+      magic = hex(bytes.slice(0, 8));
+    const ext = magic.startsWith("ffd8ff")
+      ? "jpg"
+      : magic === "89504e470d0a1a0a"
+        ? "png"
+        : magic.startsWith("255044462d")
+          ? "pdf"
+          : null;
+    if (!ext || (key === "cv" ? ext !== "pdf" : ext === "pdf"))
+      return api(null, 400);
+    body[field] = "workspace/v1/" + key + "/" + crypto.randomUUID() + "." + ext;
+    uploads.push([body[field], bytes]);
+  }
+  if (!uploads.length) return api(null, 400);
+  let sent = false;
+  try {
+    for (const [key, bytes] of uploads) await storage(env, "PUT", key, bytes);
+    sent = true;
+    const result = await call(env, hash, body);
+    if (result) return api(result);
+    sent = false;
+    return api(null, 403);
+  } catch (e) {
+    if (["invalid", "duplicate"].includes(e.message)) sent = false;
+    throw e;
+  } finally {
+    if (!sent)
+      await Promise.allSettled(uploads.map(([k]) => storage(env, "DELETE", k)));
+  }
+}
+function cleanPaths(body) {
+  return !["ktp_photo_path", "cv_file_path", "letterhead_logo_path"].some((k) =>
+    Object.hasOwn(body, k),
+  );
 }

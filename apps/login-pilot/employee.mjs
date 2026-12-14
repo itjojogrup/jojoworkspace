@@ -16,6 +16,8 @@ const personal = [
   "bank_name",
 ];
 const sealed = [
+  "ktp_photo_path",
+  "cv_file_path",
   "nik_encrypted",
   "nik_hash",
   "npwp_encrypted",
@@ -28,11 +30,18 @@ const pairs = (keys) => keys.map((k) => "'" + k + "',e." + k).join(",");
 export const profile = `
  SELECT (jsonb_build_object(${pairs(basic)}) ||
  CASE WHEN ${owner} THEN jsonb_build_object(${pairs(personal)},
- 'nik_saved', e.nik_encrypted IS NOT NULL, 'npwp_saved', e.npwp_encrypted IS NOT NULL,
+ 'ktp_saved',e.ktp_photo_path IS NOT NULL,'cv_saved',e.cv_file_path IS NOT NULL,'nik_saved', e.nik_encrypted IS NOT NULL, 'npwp_saved', e.npwp_encrypted IS NOT NULL,
  'account_saved', e.bank_account_encrypted IS NOT NULL) ELSE '{}'::jsonb END)::text
  FROM staff s JOIN jojo_workspace_dev.employees e ON e.id=s.id CROSS JOIN input
  WHERE s.active AND s.id=(d->>'id')::int AND s.revision=d->>'revision'`;
 export function employeeChange(key, sql) {
+  if (key === "company")
+    return sql
+      .replace("npwp,nib)", "npwp,nib,letterhead_logo_path)")
+      .replace(
+        " FROM input,brands",
+        " ,d->>'letterhead_logo_path' FROM input,brands",
+      );
   if (!["create", "edit"].includes(key)) return sql;
   const value = (k) =>
     "nullif(trim(d->>'" +

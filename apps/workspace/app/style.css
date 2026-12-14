@@ -972,3 +972,6 @@ td button:not([role="switch"]),
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.hr .employee-form .wide {
+  grid-column: 1/-1;
+}

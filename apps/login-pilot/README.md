@@ -33,3 +33,17 @@ NIK, NPWP and bank numbers are write-only in the UI. The profile request
 requires an active HR session and a matching employee revision. Only owners
 can submit sealed values, family details and bank names. Run database/tests/web.sql
 as the schema owner to exercise the gateway with rolled-back fixtures.
+
+The employee source selector lists up to 100 eligible recruitment transfers.
+A transfer requires a scoped recruiter, an accepted offer, clean CV, Hired
+stage, verified pending transfer and no blocking approval. The employee,
+link and transfer state change commit together. Do not write an external ID
+to employees.application_id. That foreign key belongs to local applications.
+
+Document controls remain hidden until DOC_SECRET is configured. The optional
+storage.mjs Worker requires a private DOCS R2 binding and a shared random
+DOC_SECRET. Set the application secret last. Use a 5 MiB limit per document.
+The gateway accepts only signed requests within 60 seconds under workspace/v1.
+The application validates file signatures and downloads as attachments.
+There is no malware scanner. Replaced objects are retained pending a retention
+policy. Reconcile unreferenced objects after uncertain network outcomes.

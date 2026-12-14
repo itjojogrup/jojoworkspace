@@ -39,14 +39,14 @@ pub fn statement(data: &Value) -> Option<String> {
     let placement = valid(&["company", "location", "position"]);
     let op=match action{
  "brand" if valid(&["code","name"])=>"
- added AS (INSERT INTO jojo_workspace_dev.brands(code,name) SELECT upper(trim(d->>'code')),trim(d->>'name') FROM input,auth RETURNING id),
+ added AS (INSERT INTO jojo_workspace_dev.brands(code,name,description) SELECT upper(trim(d->>'code')),trim(d->>'name'),nullif(trim(d->>'description'),'') FROM input,auth RETURNING id),
  changed AS (INSERT INTO jojo_workspace_dev.hr_brand SELECT id,org FROM added,auth RETURNING brand_id AS id)",
  "company" if valid(&["brand","name"])=>"
- added AS (INSERT INTO jojo_workspace_dev.companies(brand_id,name) SELECT id,trim(d->>'name') FROM input,brands WHERE id=(d->>'brand')::int RETURNING id),
+ added AS (INSERT INTO jojo_workspace_dev.companies(brand_id,name,address,phone,email,npwp,nib) SELECT id,trim(d->>'name'),nullif(trim(d->>'address'),''),nullif(trim(d->>'phone'),''),nullif(trim(d->>'email'),''),nullif(trim(d->>'companyTax'),''),nullif(trim(d->>'nib'),'') FROM input,brands WHERE id=(d->>'brand')::int RETURNING id),
  changed AS (INSERT INTO jojo_workspace_dev.hr_company SELECT id,org FROM added,auth RETURNING company_id AS id)",
  "location" if valid(&["brand","name","zone"])=>"
- changed AS (INSERT INTO jojo_workspace_dev.locations(brand_id,name,timezone_name,timezone_verified)
- SELECT id,trim(d->>'name'),timezone_name,1 FROM input,brands,jojo_workspace_dev.workspace_timezones
+ changed AS (INSERT INTO jojo_workspace_dev.locations(brand_id,name,timezone_name,timezone_verified,city,address)
+ SELECT id,trim(d->>'name'),timezone_name,1,nullif(trim(d->>'city'),''),nullif(trim(d->>'address'),'') FROM input,brands,jojo_workspace_dev.workspace_timezones
  WHERE id=(d->>'brand')::int AND timezone_name=d->>'zone' AND is_active=1 RETURNING id)",
  "division" if has("name")=>"
  added AS (INSERT INTO jojo_workspace_dev.divisions(name) SELECT trim(d->>'name') FROM input,auth RETURNING id),
@@ -54,7 +54,7 @@ pub fn statement(data: &Value) -> Option<String> {
  "position" if valid(&["division","name"])=>"
  changed AS (INSERT INTO jojo_workspace_dev.positions(division_id,name) SELECT id,trim(d->>'name') FROM input,divisions WHERE id=(d->>'division')::int RETURNING id)",
  "reason" if has("name")=>"
- changed AS (INSERT INTO jojo_workspace_dev.exit_reasons(name) SELECT trim(d->>'name') FROM input,principal WHERE role_code='owner' AND enabled RETURNING id)",
+ changed AS (INSERT INTO jojo_workspace_dev.exit_reasons(name,severity,rehirable) SELECT trim(d->>'name'),coalesce(d->>'severity','GREEN'),CASE WHEN d->>'rehirable'='0' THEN 0 ELSE 1 END FROM input,principal WHERE role_code='owner' AND enabled RETURNING id)",
  "create" if placement && valid(&["name","code","join"])=>"
  changed AS (INSERT INTO jojo_workspace_dev.employees(employee_code,full_name,join_date,brand_id,company_id,location_id,position_id)
  SELECT trim(d->>'code'),trim(d->>'name'),(d->>'join')::date,brand_id,company_id,location_id,position_id FROM destination,input RETURNING id)",

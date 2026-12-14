@@ -12,7 +12,7 @@ brands AS (
  SELECT b.id,b.name,b.code FROM jojo_workspace_dev.brands b
  JOIN jojo_workspace_dev.hr_brand h ON h.brand_id=b.id JOIN auth ON auth.org=h.organization_id WHERE b.is_active=1
 ), companies AS (
- SELECT c.id,c.name,c.brand_id FROM jojo_workspace_dev.companies c JOIN brands b ON b.id=c.brand_id
+ SELECT c.id,c.name,c.brand_id,c.letterhead_logo_path IS NOT NULL has_logo FROM jojo_workspace_dev.companies c JOIN brands b ON b.id=c.brand_id
  JOIN jojo_workspace_dev.hr_company h ON h.company_id=c.id JOIN auth ON auth.org=h.organization_id WHERE c.is_active=1 AND ($2::text::jsonb)->>'action' NOT IN ('recruitment_read','job','stage')
 ), locations AS (
  SELECT l.id,l.name,l.brand_id,l.timezone_name FROM jojo_workspace_dev.locations l JOIN brands b ON b.id=l.brand_id WHERE l.is_active=1

@@ -135,3 +135,65 @@ assert.equal((await post("/login", { email, password })).status, 303);
 console.log(
   "Workspace login, activation, legacy denial and session checks passed",
 );
+
+const { default: storage } = await import("./storage.mjs");
+const objects = new Map();
+env.DOC_SECRET = crypto.randomUUID();
+const bridge = {
+  DOC_SECRET: env.DOC_SECRET,
+  DOCS: {
+    async put(k, v) {
+      objects.set(k, v);
+    },
+    async get(k) {
+      return objects.has(k) ? { body: objects.get(k) } : null;
+    },
+    async delete(k) {
+      objects.delete(k);
+    },
+  },
+};
+const sample = "%PDF-1.7 mock";
+let docPath;
+globalThis.fetch = async (url, init) => {
+  if (url.includes("jojo-r2-private."))
+    return storage.fetch(new Request(url, init), bridge);
+  const x = JSON.parse(JSON.parse(init.body).params[1]);
+  const result = (v) =>
+    Response.json({ rows: [{ result: JSON.stringify(v) }] });
+  if (x.action === "session") return result({ role: "owner", active: ["hr"] });
+  if (x.action === "create") {
+    docPath = x.cv_file_path;
+    return result({ id: "1" });
+  }
+  if (x.action === "document") return result({ path: docPath });
+  throw Error("unexpected");
+};
+const upload = async (content) => {
+  const data = new FormData();
+  data.set("payload", JSON.stringify(emp));
+  data.set("cv", new Blob([content]), "cv.pdf");
+  const req = new Request(origin + "/api/admin", {
+    method: "POST",
+    headers: { origin, cookie },
+    body: data,
+  });
+  req.headers.set(
+    "content-length",
+    String((await req.clone().arrayBuffer()).byteLength),
+  );
+  return worker.fetch(req, env);
+};
+assert.equal((await upload("invalid")).status, 400);
+assert.equal((await upload(sample)).status, 200);
+assert.equal(objects.size, 1);
+assert.equal(
+  await (await get("/document?kind=cv&id=1", cookie)).text(),
+  sample,
+);
+assert.equal(
+  (await storage.fetch(new Request(origin + "/" + docPath), bridge)).status,
+  403,
+);
+assert.equal((await get("/document?kind=cv&id=1")).status, 404);
+console.log("Private document upload, retrieval and rejection checks passed");

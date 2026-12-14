@@ -1,5 +1,5 @@
 DO $qa$
-DECLARE u uuid; key1 text:=encode(jojo_workspace_dev.gen_random_bytes(32),'hex'); key2 text:=encode(jojo_workspace_dev.gen_random_bytes(32),'hex'); mail text:=gen_random_uuid()::text||'@example.invalid'; v jsonb; b text; x text; comp text; loc text; pos text; emp text; formdata jsonb;
+DECLARE u uuid; key1 text:=encode(jojo_workspace_dev.gen_random_bytes(32),'hex'); key2 text:=encode(jojo_workspace_dev.gen_random_bytes(32),'hex'); mail text:=gen_random_uuid()::text||'@example.invalid'; v jsonb; b text; x text; comp text; loc text; pos text; emp text; formdata jsonb; rid bigint; jid bigint; aid bigint;
 BEGIN
  BEGIN
  INSERT INTO jojo_workspace_dev.organization(name) VALUES('Isolated QA') RETURNING id INTO u;
@@ -15,14 +15,21 @@ BEGIN
  b:=v->>'id'; IF b IS NULL THEN RAISE EXCEPTION 'brand'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"read"}')::jsonb INTO v;
  IF v->'brands'->0->>'id' IS DISTINCT FROM b THEN RAISE EXCEPTION 'read'; END IF;
- SELECT web.result::jsonb->>'id' INTO comp FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','company','brand',b,'name','QA Company')::text) web(result);
- SELECT web.result::jsonb->>'id' INTO loc FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','location','brand',b,'zone','Asia/Pontianak','name','QA Office')::text) web(result);
+ SELECT web.result::jsonb->>'id' INTO comp FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','company','brand',b,'name','QA Company','address','QA Street','nib','123','letterhead_logo_path','workspace/v1/logo/test.png')::text) web(result);
+ SELECT web.result::jsonb->>'id' INTO loc FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','location','brand',b,'zone','Asia/Pontianak','name','QA Office','city','QA City')::text) web(result);
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"division","name":"QA"}')::jsonb INTO v;
  SELECT web.result::jsonb->>'id' INTO pos FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','position','division',v->>'id','name','QA Staff')::text) web(result);
  formdata:=jsonb_build_object('company',comp,'location',loc,'position',pos,'name','QA Staff','join','2025-01-01','code',substr(key1,1,12));
- SELECT jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','email',mail,'birth_date','2000-01-01','address_ktp','Test','children_count','0','marital_status','SINGLE','nik_encrypted','v1.test','bank_account_encrypted','v1.test'))::text)::jsonb INTO v;
+ SELECT jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','email',mail,'birth_date','2000-01-01','address_ktp','Test','children_count','0','marital_status','SINGLE','nik_encrypted','v1.test','bank_account_encrypted','v1.test','cv_file_path','workspace/v1/cv/test.pdf'))::text)::jsonb INTO v;
  emp:=v->>'id';
  IF emp IS NULL THEN RAISE EXCEPTION 'employee creation'; END IF;
+ IF NOT EXISTS(SELECT FROM jojo_workspace_dev.companies WHERE id=comp::int AND address='QA Street' AND nib='123') OR NOT EXISTS(SELECT FROM jojo_workspace_dev.locations WHERE id=loc::int AND city='QA City') THEN RAISE EXCEPTION 'master fields'; END IF;
+ SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','document','kind','cv','id',emp)::text)::jsonb INTO v;
+ IF v->>'path' IS DISTINCT FROM 'workspace/v1/cv/test.pdf' THEN RAISE EXCEPTION 'document'; END IF;
+ SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','document','kind','logo','id',comp)::text)::jsonb INTO v;
+ IF v->>'path' IS DISTINCT FROM 'workspace/v1/logo/test.png' THEN RAISE EXCEPTION 'company logo'; END IF;
+ SELECT jojo_workspace_dev.web_call(key1,'{"action":"reason","name":"QA Exit","severity":"YELLOW","rehirable":"0"}')::jsonb INTO v;
+ IF NOT EXISTS(SELECT FROM jojo_workspace_dev.exit_reasons WHERE id=(v->>'id')::int AND severity='YELLOW' AND rehirable=0) THEN RAISE EXCEPTION 'reason'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"read"}')::jsonb INTO v;
  IF (v->'staff'->0) ?| ARRAY['email','nik_encrypted','address_ktp'] THEN RAISE EXCEPTION 'list leak'; END IF;
  formdata:=formdata||jsonb_build_object('id',emp,'revision',v->'staff'->0->>'revision');
@@ -30,6 +37,19 @@ BEGIN
  IF v->>'email' IS DISTINCT FROM mail OR v->>'nik_saved' IS DISTINCT FROM 'true' OR v ? 'nik_encrypted' THEN RAISE EXCEPTION 'profile'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,(formdata||'{"action":"edit","phone":"080000","reason":"QA"}'::jsonb)::text)::jsonb INTO v;
  IF v IS NULL OR NOT EXISTS(SELECT FROM jojo_workspace_dev.employees WHERE id=emp::int AND phone='080000' AND nik_encrypted='v1.test' AND children_count=0) THEN RAISE EXCEPTION 'edit'; END IF;
+ INSERT INTO jojo_recruitment_dev.recruiters(email,password_hash,active) VALUES(mail,'disabled',1) RETURNING id INTO rid;
+ INSERT INTO jojo_workspace_dev.hr_recruiter SELECT account_uuid,u,rid FROM jojo_workspace_dev.users WHERE email=mail;
+ INSERT INTO jojo_recruitment_dev.jobs(title,brand,location,employment,description,created_by) VALUES('QA','QA','QA','PKWT','test',rid) RETURNING id INTO jid;
+ INSERT INTO jojo_workspace_dev.recruitment_job_targets(job_id,location_id,position_id,headcount) VALUES(jid,loc::int,pos::int,1);
+ INSERT INTO jojo_recruitment_dev.applications(job_id,full_name,email,phone,cv_key,cv_status,stage) VALUES(jid,'QA Staff',mail,'000','test','CLEAN','Hired') RETURNING id INTO aid;
+ INSERT INTO jojo_recruitment_dev.employment_offers(application_id,recruiter_id,salary,placement,contract_type,start_date,status) VALUES(aid,rid,1,'QA','PKWT','2025-01-01','Accepted');
+ INSERT INTO jojo_recruitment_dev.onboarding_transfers(application_id,state,verified_by) VALUES(aid,'PENDING',rid);
+ SELECT jojo_workspace_dev.web_call(key1,'{"action":"hire_candidates"}')::jsonb INTO v;
+ IF v->'items'->0->>'candidate' IS DISTINCT FROM aid::text THEN RAISE EXCEPTION 'candidate'; END IF;
+ formdata:=formdata||jsonb_build_object('action','create','code',substr(key2,1,16),'candidate',aid::text);
+ SELECT jojo_workspace_dev.web_call(key1,formdata::text)::jsonb INTO v;
+ IF v IS NULL OR NOT EXISTS(SELECT FROM jojo_workspace_dev.v_recruitment_handoff WHERE external_application_id=aid AND link_state='LINKED' AND placement_matches) THEN RAISE EXCEPTION 'transfer'; END IF;
+ IF EXISTS(SELECT FROM jojo_workspace_dev.web_call(key1,formdata::text)) THEN RAISE EXCEPTION 'duplicate'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"recruitment_read"}')::jsonb INTO v;
  IF v IS NULL THEN RAISE EXCEPTION 'rec'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"work_create","module":"hr","kind":"contract","title":"QA","scope":"QA","due":"2027-01-01"}')::jsonb INTO v;

@@ -7,9 +7,22 @@ type Item = {
   id: number;
   name: string;
   brand_id?: number;
+  has_logo?: boolean;
   division_id?: number;
 };
+type Hire = {
+  candidate: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  title: string;
+  brand_id: number;
+  outlet: number;
+  position_id: number;
+  start_date: string;
+};
 type Staff = Item & {
+  join_date?: string;
   code: string;
   revision: string;
   active: boolean;
@@ -87,15 +100,19 @@ export default function Admin({
   token,
   owner,
   tab,
+  documents = false,
   extended = false,
   simulate,
 }: {
   token: string;
   owner: boolean;
   tab: number;
+  documents?: boolean;
   extended?: boolean;
   simulate?: (body: object) => Data | void;
 }) {
+  const [hires, setHires] = useState<Hire[]>([]);
+  const [hire, chooseHire] = useState<Hire | null>(null);
   const [profile, setProfile] = useState<Profile>({});
   const [data, set] = useState<Data | null>(null),
     [busy, wait] = useState(false),
@@ -116,13 +133,25 @@ export default function Admin({
     [version, reload] = useState(0);
   async function request(body: object, signal?: AbortSignal) {
     if (simulate) return simulate(body);
+    const files = new FormData();
+    const payload: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(body)) {
+      if (v instanceof File) {
+        if (!v.name) continue;
+        if (!v.size || v.size > 5242880)
+          throw Error("Batas berkas 5 MB. Pilih berkas yang tidak kosong.");
+        files.set(k, v);
+      } else payload[k] = v;
+    }
+    const multi = !!Array.from(files.keys()).length;
+    if (multi) files.set("payload", JSON.stringify(payload));
     const res = await fetch("/api/admin", {
       method: "POST",
       headers: {
         authorization: "Bearer " + token,
-        "content-type": "application/json",
+        ...(multi ? {} : { "content-type": "application/json" }),
       },
-      body: JSON.stringify(body),
+      body: multi ? files : JSON.stringify(payload),
       cache: "no-store",
       signal,
     });
@@ -135,7 +164,7 @@ export default function Admin({
               ? "Kode karyawan atau NIK sudah digunakan."
               : "Kode sudah digunakan."
             : res.status === 400
-              ? "Periksa isian dan tanggal."
+              ? "Periksa isian, tanggal, dan format berkas."
               : "Layanan tidak tersedia. Muat ulang untuk memastikan status penyimpanan.",
       );
     return res.json();
@@ -172,6 +201,19 @@ export default function Admin({
     s: Staff | null = null,
     c: Application | null = null,
   ) {
+    chooseHire(null);
+    setHires([]);
+    if (extended && a === "create" && data?.canRecruit) {
+      wait(true);
+      try {
+        setHires((await request({ action: "hire_candidates" })).items);
+      } catch (e) {
+        notify((e as Error).message);
+        return;
+      } finally {
+        wait(false);
+      }
+    }
     if (extended && a === "edit" && s) {
       wait(true);
       try {
@@ -326,6 +368,36 @@ export default function Admin({
                   Master data sebelum menyimpan karyawan.
                 </p>
               )}
+            {action === "create" && extended && data.canRecruit && (
+              <label className="wide">
+                Sumber karyawan
+                <select
+                  name="candidate"
+                  value={hire?.candidate ?? ""}
+                  onChange={(e) => {
+                    const h =
+                      hires.find(
+                        (i) => i.candidate === e.currentTarget.value,
+                      ) ?? null;
+                    chooseHire(h);
+                    filter(h?.brand_id ?? 0);
+                    setProfile(h ? { email: h.email, phone: h.phone } : {});
+                  }}
+                >
+                  <option value="">Input manual</option>
+                  {hires.map((h) => (
+                    <option key={h.candidate} value={h.candidate}>
+                      {h.full_name} · {h.title} · #{h.candidate}
+                    </option>
+                  ))}
+                </select>
+                <small>
+                  {hire
+                    ? "Penempatan dan tanggal masuk mengikuti penawaran yang diterima."
+                    : "Pelamar muncul setelah diterima, CV bersih, dan transfer diverifikasi."}
+                </small>
+              </label>
+            )}
             {action === "edit" && (
               <label>
                 Kode karyawan
@@ -352,7 +424,9 @@ export default function Admin({
                 <input
                   required
                   name="name"
-                  defaultValue={staff?.name}
+                  key={hire?.candidate ?? "manual"}
+                  readOnly={!!hire}
+                  defaultValue={hire?.full_name ?? staff?.name}
                   maxLength={
                     [
                       "company",
@@ -379,13 +453,110 @@ export default function Admin({
                   onChange={(e) => filter(+e.target.value)}
                 >
                   <option value="">Pilih brand</option>
-                  {data.brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
+                  {data.brands
+                    .filter((b) => !hire || b.id === hire.brand_id)
+                    .map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
                 </select>
               </label>
+            )}
+            {documents && owner && action === "company" && (
+              <label>
+                Logo kop surat · JPG atau PNG, maks. 5 MB
+                <input name="logo" type="file" accept="image/png,image/jpeg" />
+              </label>
+            )}
+            {documents &&
+              owner &&
+              (action === "create" || action === "edit") && (
+                <details
+                  key={hire?.candidate ?? "manual-docs"}
+                  className="wide"
+                >
+                  <summary>Dokumen karyawan</summary>
+                  <p>
+                    Maksimal 5 MB per berkas. Kosongkan jika tidak ada
+                    perubahan.
+                  </p>
+                  <label>
+                    Foto KTP · JPG atau PNG
+                    <input
+                      type="file"
+                      name="ktp"
+                      accept="image/jpeg,image/png"
+                    />
+                  </label>
+                  {staff && profile.ktp_saved && (
+                    <a href={"/document?kind=ktp&id=" + staff.id}>Unduh KTP</a>
+                  )}
+                  <label>
+                    CV · PDF
+                    <input type="file" name="cv" accept="application/pdf" />
+                  </label>
+                  {staff && profile.cv_saved && (
+                    <a href={"/document?kind=cv&id=" + staff.id}>Unduh CV</a>
+                  )}
+                </details>
+              )}
+            {action === "brand" && (
+              <label>
+                Deskripsi
+                <textarea name="description" maxLength={1000} />
+              </label>
+            )}
+            {action === "location" && (
+              <label>
+                Kota
+                <input name="city" maxLength={100} />
+              </label>
+            )}
+            {(action === "company" || action === "location") && (
+              <label>
+                Alamat
+                <textarea name="address" maxLength={1000} />
+              </label>
+            )}
+            {action === "company" && (
+              <div className="placement">
+                <label>
+                  Telepon
+                  <input type="tel" name="phone" maxLength={50} />
+                </label>
+                <label>
+                  Email perusahaan
+                  <input type="email" name="email" maxLength={100} />
+                </label>
+                <label>
+                  NPWP perusahaan
+                  <input name="companyTax" maxLength={50} />
+                </label>
+                <label>
+                  NIB
+                  <input name="nib" maxLength={50} />
+                </label>
+              </div>
+            )}
+            {action === "reason" && (
+              <div className="placement">
+                <label>
+                  Kategori
+                  <select name="severity">
+                    <option value="GREEN">Hijau</option>
+                    <option value="YELLOW">Kuning</option>
+                    <option value="RED">Merah</option>
+                  </select>
+                </label>
+                <label>
+                  Dapat direkrut kembali
+                  <select name="rehirable">
+                    <option value="1">Ya</option>
+                    <option value="0">Tidak</option>
+                  </select>
+                </label>
+              </div>
             )}
             {action === "location" && (
               <label>
@@ -401,7 +572,7 @@ export default function Admin({
             {action === "position" &&
               select("division", "Divisi", data.divisions)}
             {["edit", "create", "job"].includes(action) && (
-              <div key={brand} className="placement">
+              <div key={hire?.candidate ?? brand} className="placement">
                 {action !== "job" &&
                   select(
                     "company",
@@ -412,28 +583,55 @@ export default function Admin({
                 {select(
                   "location",
                   "Outlet",
-                  data.locations.filter((l) => l.brand_id === brand),
-                  staff?.location_id,
+                  data.locations.filter(
+                    (l) =>
+                      l.brand_id === brand && (!hire || l.id === hire.outlet),
+                  ),
+                  hire?.outlet ?? staff?.location_id,
                 )}
                 {select(
                   "position",
                   "Jabatan",
-                  data.positions.map((p) => ({
-                    ...p,
-                    name: name(data.divisions, p.division_id!) + " / " + p.name,
-                  })),
-                  staff?.position_id,
+                  data.positions
+                    .filter((p) => !hire || p.id === hire.position_id)
+                    .map((p) => ({
+                      ...p,
+                      name:
+                        name(data.divisions, p.division_id!) + " / " + p.name,
+                    })),
+                  hire?.position_id ?? staff?.position_id,
                 )}
               </div>
+            )}
+            {action === "edit" && (
+              <label>
+                Tanggal masuk
+                <input
+                  type="date"
+                  readOnly
+                  defaultValue={staff?.join_date ?? ""}
+                />
+              </label>
             )}
             {action === "create" && (
               <label>
                 Tanggal masuk
-                <input type="date" name="join" required />
+                <input
+                  key={hire?.candidate ?? "manual"}
+                  type="date"
+                  name="join"
+                  required
+                  readOnly={!!hire}
+                  defaultValue={hire?.start_date}
+                />
               </label>
             )}
             {extended && (action === "create" || action === "edit") && (
-              <EmployeeFields owner={owner} profile={profile} />
+              <EmployeeFields
+                key={hire?.candidate ?? "manual"}
+                owner={owner}
+                profile={profile}
+              />
             )}
             {action === "exit" && (
               <>
@@ -642,6 +840,18 @@ export default function Admin({
                     {labels[key as Action]} · {list.length}
                   </h3>
                   <p>{list.map((i) => i.name).join(", ") || "Belum diisi"}</p>
+                  {documents &&
+                    owner &&
+                    key === "company" &&
+                    list
+                      .filter((i) => i.has_logo)
+                      .map((i) => (
+                        <p key={i.id}>
+                          <a href={"/document?kind=logo&id=" + i.id}>
+                            Unduh logo {i.name}
+                          </a>
+                        </p>
+                      ))}
                   <button onClick={() => start(key as Action)}>
                     Tambah {labels[key as Action].toLowerCase()}
                   </button>

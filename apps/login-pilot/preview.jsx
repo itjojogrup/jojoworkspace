@@ -117,7 +117,14 @@ function Workspace() {
         ) : current >= 4 ? (
           <Work key={current} area={areas[current - 4]} role={settings.role} />
         ) : (
-          <Admin extended key={current} tab={current} token="" owner={owner} />
+          <Admin
+            documents={!!JSON.parse(root.dataset.profile).documents}
+            extended
+            key={current}
+            tab={current}
+            token=""
+            owner={owner}
+          />
         )}
       </main>
     </div>
