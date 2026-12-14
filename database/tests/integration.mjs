@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import pg from "pg";
 import { randomBytes } from "node:crypto";
@@ -59,6 +60,39 @@ try {
     assert.equal(res.status, status);
     if (res.ok) return res.json();
   }
+  const testHR = process.env.TEST_HR === "1";
+  async function search(token, status, options = {}) {
+    const res = await fetch("http://127.0.0.1:3000/api/employees", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + token,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ page: 0, active: true, query: "", ...options }),
+    });
+    assert.equal(res.status, status);
+    if (res.ok) return res.json();
+  }
+  if (testHR) {
+    await db.query("BEGIN");
+    await db.query(readFileSync("database/tests/hr-fixture.sql", "utf8"));
+    await db.query(readFileSync("database/adapters/jojo_hr.sql", "utf8"));
+    await db.query("INSERT INTO workspace_core.hr_company VALUES (1,$1)", [id]);
+    await db.query("COMMIT");
+    assert.equal((await search(other, 200)).mapped, false);
+    const first = await search(viewer, 200, { query: "kASir" });
+    assert.equal(first.rows.length, 20);
+    assert.equal(first.more, true);
+    assert.equal(JSON.stringify(first).includes("private"), false);
+    assert.equal((await search(admin, 200, { page: 1 })).rows.length, 1);
+    assert.equal(
+      (await search(viewer, 200, { active: false })).rows[0].code,
+      "K22",
+    );
+    assert.equal((await search(admin, 200, { query: "K23" })).rows.length, 0);
+    await search(admin, 400, { page: -1 });
+    await search("0".repeat(64), 401);
+  }
   await call("0".repeat(64), 401);
   const initial = await call(admin, 200);
   assert.deepEqual(initial.active, ["finance", "hr"]);
@@ -76,6 +110,7 @@ try {
     const token = await issue(id, role);
     assert.equal((await call(token, 200)).role, role);
     await call(token, 403, change);
+    if (testHR) await search(token, 403);
   }
   await call(admin, 200, change);
   await call(admin, 409, change);
@@ -108,6 +143,14 @@ try {
     [id],
   );
   await call(admin, 401);
+  if (testHR) {
+    await search(admin, 401);
+    await db.query(
+      "UPDATE workspace_core.module_setting SET enabled=false WHERE organization_id=$1 AND module_code='hr'",
+      [id],
+    );
+    await search(viewer, 403);
+  }
   assert.equal(
     (
       await fetch(url, {

@@ -9,7 +9,7 @@ For Rust tests: cargo test -p workspace-core.
 For frontend: cd apps/workspace && npm install && npm run build.
 For Worker: cd backend/api-cloudflare && npx wrangler dev (install Wrangler and worker-build first). Deploy only after security review.
 
-The settings UI starts in local preview. The native API also supports scoped module sessions for local development. The Cloudflare adapter remains catalog-only. No employee or financial endpoints are exposed.
+The settings UI starts in local preview. The native API also supports scoped module sessions for local development. The Cloudflare adapter remains catalog-only. The native employee directory requires the optional HR adapter. Financial endpoints remain unavailable.
 
 See docs/architecture.md.
 
@@ -61,7 +61,7 @@ unset account_password
 ```
 
 Only owner can edit module settings. The hr, operations_manager, area_manager
-and outlet_supervisor roles can read them. These rules cover module settings
+and outlet_supervisor roles can read them. These edit rights cover module settings
 only. Log in at localhost:3000. Preview changes never upload automatically.
 Five failed sign-ins lock the account for 15 minutes. Sessions last 30 minutes.
 Use Keluar to revoke the session. Refresh drops the browser token only.
@@ -76,3 +76,22 @@ The test creates fixture accounts, organizations and audit records.
 
 Production rollout still requires access policy review, HTTPS, operational
 rate limits, backup and recovery, and dedicated database credentials.
+
+## Employee directory
+
+After migrations 001–005 and the existing jojo_workspace_dev schema, install
+database/adapters/jojo_hr.sql once in a transaction. This optional adapter
+creates workspace_core.hr_company and hr_directory. Grant the API role
+SELECT on these two objects. Map each verified company ID to its organization
+UUID in hr_company using a trusted provisioning role. A company may belong
+to only one organization. Unmapped companies and mismatched brands are excluded.
+
+With HR enabled, owner and hr accounts can open Lihat karyawan. POST
+/api/employees forwards searches to /employees/search. The request accepts
+query, active (true, false or null), and zero-based page. Results contain
+up to 20 rows of work information. The endpoint is read-only.
+
+For the integration suite use a fresh disposable local database with only
+the core migrations. Run TEST_HR=1 node database/tests/integration.mjs
+from the repo root with both services running. This creates a synthetic
+HR schema and refuses to overwrite an existing one.

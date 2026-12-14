@@ -1,4 +1,5 @@
 "use client";
+import Directory from "./directory";
 import { useEffect, useState } from "react";
 import {
   catalog,
@@ -36,6 +37,7 @@ export default function Page() {
     organization: string;
     manage: boolean;
   } | null>(null);
+  const [directory, openDirectory] = useState(false);
   const [busy, setBusy] = useState(false);
   async function login(form: FormData) {
     setBusy(true);
@@ -152,6 +154,9 @@ export default function Page() {
       if (confirmed) save(confirmed);
     }
   }
+  const canRead =
+    session && ["owner", "hr"].includes(session.role) && active.includes("hr");
+  const viewing = canRead && directory;
   if (!ready) return <main>Memuat pengaturan…</main>;
   return (
     <div className="shell">
@@ -167,23 +172,35 @@ export default function Page() {
             .map(([id, name]) => (
               <p key={id}>{name}</p>
             ))}
-          <p className="selected">Module settings</p>
+          <p className="selected">
+            {viewing ? "Direktori karyawan" : "Module settings"}
+          </p>
         </nav>
       </aside>
       <main>
         <header>
-          <small>SETTINGS / MODULES</small>
-          <h1>Configure your workspace.</h1>
+          <small>{viewing ? "HR / KARYAWAN" : "SETTINGS / MODULES"}</small>
+          <h1>{viewing ? "Karyawan" : "Pengaturan modul"}</h1>
           <p>
-            {session
-              ? session.manage
-                ? "Perubahan langsung disimpan untuk perusahaan ini."
-                : "Akses hanya baca."
-              : "Pratinjau lokal. Masuk dengan akun kerja untuk membuka data perusahaan."}
+            {viewing
+              ? "Data kerja perusahaan yang terhubung."
+              : session
+                ? session.manage
+                  ? "Perubahan langsung disimpan untuk perusahaan ini."
+                  : "Akses hanya baca."
+                : "Pratinjau lokal. Masuk dengan akun kerja untuk membuka data perusahaan."}
           </p>
           <div className="access">
             {session ? (
               <>
+                {canRead && (
+                  <button
+                    disabled={busy}
+                    onClick={() => openDirectory(!viewing)}
+                  >
+                    {viewing ? "Pengaturan modul" : "Lihat karyawan"}
+                  </button>
+                )}
                 <strong>
                   {session.role.replaceAll("_", " ").toUpperCase()}
                 </strong>
@@ -225,57 +242,65 @@ export default function Page() {
           </div>
           <div role="status">{status}</div>
         </header>
-        <section>
-          <div className="sectionHead">
-            <h2>Available modules</h2>
-            <span>{active.length} / 8 active</span>
-          </div>
-          <div className="modules">
-            {catalog.map(([id, name, desc]) => (
-              <article key={id}>
-                <div>
-                  <h3>{name}</h3>
-                  <p>{desc}</p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
+        {viewing && session ? (
+          <Directory key={session.revision} token={session.token} />
+        ) : (
+          <>
+            <section>
+              <div className="sectionHead">
+                <h2>Available modules</h2>
+                <span>{active.length} / 8 active</span>
+              </div>
+              <div className="modules">
+                {catalog.map(([id, name, desc]) => (
+                  <article key={id}>
+                    <div>
+                      <h3>{name}</h3>
+                      <p>{desc}</p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      disabled={busy || session?.manage === false}
+                      aria-label={name}
+                      aria-checked={active.includes(id)}
+                      className={active.includes(id) ? "on" : "off"}
+                      onClick={() => changeModule(id)}
+                    >
+                      <i />
+                    </button>
+                  </article>
+                ))}
+              </div>
+            </section>
+            {active.includes("finance") && (
+              <section>
+                <h2>Payroll input source</h2>
+                <p>Absensi bukan prasyarat penggajian manual.</p>
+                <label htmlFor="mode">Overtime data source</label>
+                <select
+                  id="mode"
                   disabled={busy || session?.manage === false}
-                  aria-label={name}
-                  aria-checked={active.includes(id)}
-                  className={active.includes(id) ? "on" : "off"}
-                  onClick={() => changeModule(id)}
+                  value={mode}
+                  onChange={(e) =>
+                    save({ ...settings, mode: e.target.value as Mode })
+                  }
                 >
-                  <i />
-                </button>
-              </article>
-            ))}
-          </div>
-        </section>
-        {active.includes("finance") && (
-          <section>
-            <h2>Payroll input source</h2>
-            <p>Absensi bukan prasyarat penggajian manual.</p>
-            <label htmlFor="mode">Overtime data source</label>
-            <select
-              id="mode"
-              disabled={busy || session?.manage === false}
-              value={mode}
-              onChange={(e) =>
-                save({ ...settings, mode: e.target.value as Mode })
-              }
-            >
-              <option value="manual">Manual input</option>
-              <option value="import">Excel import (planned)</option>
-              <option value="integrated" disabled={!attendance}>
-                Attendance integration (planned)
-              </option>
-              <option value="hybrid" disabled={!attendance}>
-                Hybrid (planned)
-              </option>
-            </select>
-            {!attendance && <p>Aktifkan Attendance untuk memilih integrasi.</p>}
-          </section>
+                  <option value="manual">Manual input</option>
+                  <option value="import">Excel import (planned)</option>
+                  <option value="integrated" disabled={!attendance}>
+                    Attendance integration (planned)
+                  </option>
+                  <option value="hybrid" disabled={!attendance}>
+                    Hybrid (planned)
+                  </option>
+                </select>
+                {!attendance && (
+                  <p>Aktifkan Attendance untuk memilih integrasi.</p>
+                )}
+              </section>
+            )}
+          </>
         )}
       </main>
     </div>
