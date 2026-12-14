@@ -95,3 +95,22 @@ For the integration suite use a fresh disposable local database with only
 the core migrations. Run TEST_HR=1 node database/tests/integration.mjs
 from the repo root with both services running. This creates a synthetic
 HR schema and refuses to overwrite an existing one.
+
+## Recruitment to HR reconciliation
+
+In a database with both JOJO schemas, apply database/adapters/jojo_recruitment.sql
+once after the imported tables and their original constraints. Do not run it
+on a core-only installation. The migration validates all external application
+IDs and fails atomically if any are missing. Existing time zone entries are preserved.
+
+Use jojo_workspace_dev.recruitment_employee_links.external_application_id
+for jojo_recruitment_dev.applications. The employees.application_id column
+belongs exclusively to jojo_workspace_dev.applications. IDs from the two
+application tables are independent.
+
+The internal view jojo_workspace_dev.v_recruitment_handoff reports linkage
+and placement separately from approval. LINKED does not authorize hiring.
+Keep the view private and enforce role, module, organization and outlet scope
+in the application before exposing results. The view contains no CV, contact,
+salary or bank fields. Run database/tests/recruitment-handoff.sql with an
+authorized test role to exercise synthetic records in a rolled-back block.
