@@ -1,6 +1,10 @@
 name = "workspace-api-dev"
-main = "build/worker/shim.mjs"
+main = "entry.mjs"
 compatibility_date = "2026-01-01"
-workers_dev = true
+workers_dev = false
+preview_urls = false
+account_id = "f0a4264a9c143a08610fba4884912ca5"
+[vars]
+NEON_DEV_HOST = "ep-super-block-bingwvdu.c-5.ap-southeast-1.aws.neon.tech"
 [build]
-command = "worker-build --release"
+command = "sh build.sh"

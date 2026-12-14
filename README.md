@@ -7,9 +7,9 @@ Install Node.js 22+, Rust stable and Docker Compose. Copy .env.example to .env a
 
 For Rust tests: cargo test -p workspace-core.
 For frontend: cd apps/workspace && npm install && npm run build.
-For Worker: cd backend/api-cloudflare && npx wrangler dev (install Wrangler and worker-build first). Deploy only after security review.
+For Worker development see backend/api-cloudflare/README.md.
 
-The settings UI starts in local preview. The native API also supports scoped module sessions for local development. The Cloudflare adapter remains catalog-only. The native employee directory requires the optional HR adapter. Financial endpoints remain unavailable.
+The settings UI starts in local preview. The native API also supports scoped module sessions for local development. The Cloudflare adapter supports health, catalog and directory search with an existing session. The native employee directory requires the optional HR adapter. Financial endpoints remain unavailable.
 
 See docs/architecture.md.
 
