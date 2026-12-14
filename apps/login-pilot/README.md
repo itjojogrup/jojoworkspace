@@ -8,7 +8,7 @@ Logout clears this browser cookie. Rotate SESSION_KEY to revoke all sessions.
 The API service binding reads only the Rust catalog. The pilot displays
 clearly labelled synthetic fixtures if the optional dedicated read-only
 PILOT_DATABASE_URL is unavailable. Do not connect this pilot to real HR data.
-The development-only schema jojo_login_pilot and restricted jojo_pilot_reader
+The isolated pilot schema on the production branch jojo_login_pilot and restricted jojo_pilot_reader
 role must exist before applying pilot.sql once.
 
 Configure SESSION_KEY with 32 random bytes encoded as hex. LOGIN_DIGEST is

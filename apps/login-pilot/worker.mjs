@@ -104,7 +104,7 @@ async function dashboard(env) {
     },
   ];
   return page(
-    `<div class="row"><h1>Ringkasan HR</h1><form action="/logout" method="post"><button>Keluar</button></form></div><p>Kamu masuk sebagai HR Uji. Semua data di sini fiktif.</p><section><div><small>Sesi</small><b>Aktif</b></div><div><small>Modul terdaftar</small><b>${modules.value?.length ?? "—"}</b></div><div><small>Karyawan uji</small><b>${rows?.length ?? "—"}</b></div></section><article><div class="row"><h2>Direktori karyawan</h2>${employees.value ? "<em>Neon development</em>" : "<small>Simulasi lokal • Neon belum terhubung</small>"}</div>${rows.map((e) => `<div class="person row"><div><b>${esc(e.name)}</b><small>${esc(e.code)} · ${esc(e.job)}</small></div><span>${esc(e.location)}</span></div>`).join("")}</article>`,
+    `<div class="row"><h1>Ringkasan HR</h1><form action="/logout" method="post"><button>Keluar</button></form></div><p>Kamu masuk sebagai HR Uji. Semua data di sini fiktif.</p><section><div><small>Sesi</small><b>Aktif</b></div><div><small>Modul terdaftar</small><b>${modules.value?.length ?? "—"}</b></div><div><small>Karyawan uji</small><b>${rows?.length ?? "—"}</b></div></section><article><div class="row"><h2>Direktori karyawan</h2>${employees.value ? "<em>Neon production · Data uji</em>" : "<small>Simulasi lokal • Neon belum terhubung</small>"}</div>${rows.map((e) => `<div class="person row"><div><b>${esc(e.name)}</b><small>${esc(e.code)} · ${esc(e.job)}</small></div><span>${esc(e.location)}</span></div>`).join("")}</article>`,
   );
 }
 function redirect(value, age) {
