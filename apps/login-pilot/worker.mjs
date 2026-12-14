@@ -40,7 +40,7 @@ function page(body, status = 200, headers = {}) {
         "cache-control": "private, no-store",
         "content-security-policy":
           "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-        "referrer-policy": "no-referrer",
+        "referrer-policy": "same-origin",
         "x-content-type-options": "nosniff",
         ...headers,
       },
@@ -132,7 +132,7 @@ export default {
       return page("Masa uji berakhir.", 410);
     if (req.method === "POST") {
       if (req.headers.get("origin") !== url.origin)
-        return page("Permintaan ditolak.", 403);
+        return page('Permintaan ditolak. <a href="/">Buka ulang halaman login</a> dan coba lagi.', 403);
       if (url.pathname === "/logout") return redirect("", 0);
       if (
         url.pathname !== "/login" ||

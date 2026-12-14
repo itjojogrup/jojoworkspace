@@ -28,6 +28,9 @@ globalThis.fetch = async () =>
     rows: [{ name: "Test <b>", job: "QA", code: "UJI", location: "A" }],
   });
 assert.match(await (await get("")).text(), /Masuk ke Workspace/);
+// A no-referrer document can send Origin: null on a browser form POST.
+assert.equal((await get("")).headers.get("referrer-policy"), "same-origin");
+assert.equal((await login(code, "null")).status, 403);
 assert.equal((await login("wrong")).status, 401);
 assert.equal((await login(code, "https://another.invalid")).status, 403);
 const res = await login(code);
