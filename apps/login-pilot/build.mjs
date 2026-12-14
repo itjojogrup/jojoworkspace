@@ -13,7 +13,8 @@ const compile = async (entry, options = {}) =>
 const js = await compile("preview.jsx", {
   jsx: "automatic",
   jsxImportSource: "preact",
-  alias: { react: "preact/compat" },
+  // Resolve the shared Admin component’s JSX runtime from this pilot package.
+  alias: { react: "preact/compat", preact: "preact" },
 });
 const css = await compile("../workspace/app/style.css");
 await writeFile(

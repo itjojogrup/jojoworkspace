@@ -168,7 +168,72 @@ export default function Page() {
   const current =
     canRead && (tab !== 2 || active.includes("recruitment")) ? tab : 4;
   if (!ready) return <main>Memuat…</main>;
-  const loginOnly = !session && !preview;
+  if (!session && !preview)
+    return (
+      <main className="signin">
+        <div className="welcome">
+          <div className="spark" aria-hidden="true"></div>
+          <div>
+            <h1>
+              Halo,
+              <br />
+              Tim JOJO! <span>👋</span>
+            </h1>
+            <p>
+              Kelola data karyawan dan proses rekrutmen dalam satu ruang kerja.
+            </p>
+          </div>
+          <small>© 2026 JOJO Group</small>
+        </div>
+        <div className="entry">
+          <div className="wordmark">JOJO Workspace</div>
+          <div className="credentials">
+            <h2>Selamat datang!</h2>
+            <p>Masuk dengan akun kerja JOJO.</p>
+            {status && <div role="alert">{status}</div>}
+            <form
+              id="login"
+              onSubmit={(e) => {
+                e.preventDefault();
+                login(new FormData(e.currentTarget));
+              }}
+            >
+              <input
+                type="email"
+                name="email"
+                aria-label="Email kerja"
+                placeholder="Email kerja"
+                autoComplete="username"
+                required
+              />
+              <input
+                type="password"
+                name="password"
+                aria-label="Kata sandi"
+                placeholder="Kata sandi"
+                autoComplete="current-password"
+                required
+              />
+              <button disabled={busy}>{busy ? "Memeriksa…" : "Masuk"}</button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  showPreview(true);
+                  setStatus("");
+                }}
+              >
+                Pratinjau modul
+              </button>
+            </form>
+            <details>
+              <summary>Lupa kata sandi?</summary>Hubungi administrator JOJO
+              untuk memulihkan akun.
+            </details>
+          </div>
+        </div>
+      </main>
+    );
   return (
     <div className="shell">
       <aside>
@@ -177,40 +242,22 @@ export default function Page() {
         </h2>
         <small>WORKSPACE</small>
         <nav>
-          {loginOnly ? (
-            <>
-              <b className="selected">Overview</b>
-              {[
-                "Human Resources",
-                "Payroll",
-                "Recruitment",
-                "Attendance",
-                "Operations",
-                "Employee Services",
-                "Approval Center",
-                "Administration",
-              ].map((t) => (
-                <span key={t}>{t}</span>
-              ))}
-            </>
-          ) : (
-            menus.map(
-              (t, i) =>
-                (i === 4 ||
-                  (canRead && (i !== 2 || active.includes("recruitment")))) && (
-                  <button
-                    key={t}
-                    disabled={busy}
-                    className={current === i ? "selected" : ""}
-                    onClick={() => {
-                      choose(i);
-                      setStatus("");
-                    }}
-                  >
-                    {t}
-                  </button>
-                ),
-            )
+          {menus.map(
+            (t, i) =>
+              (i === 4 ||
+                (canRead && (i !== 2 || active.includes("recruitment")))) && (
+                <button
+                  key={t}
+                  disabled={busy}
+                  className={current === i ? "selected" : ""}
+                  onClick={() => {
+                    choose(i);
+                    setStatus("");
+                  }}
+                >
+                  {t}
+                </button>
+              ),
           )}
         </nav>
         <small>JOJO GROUP / INTERNAL</small>
@@ -219,7 +266,7 @@ export default function Page() {
         <div className="top">
           <span>
             Workspace　/　
-            {loginOnly ? "Overview / Login Workspace" : menus[current]}
+            {menus[current]}
           </span>
           {session ? (
             <>
@@ -238,71 +285,7 @@ export default function Page() {
           )}
         </div>
         <div role="status">{status}</div>
-        {loginOnly ? (
-          <>
-            <div className="heading">
-              <div>
-                <h1>Login Workspace</h1>
-                <p>Akses internal berdasarkan identitas dan peran.</p>
-              </div>
-              <button className="save" form="login" disabled={busy}>
-                Masuk
-              </button>
-            </div>
-            <details>
-              <summary>Lupa kata sandi?</summary>Hubungi administrator JOJO
-              untuk pemulihan akun.
-            </details>
-            <form
-              id="login"
-              onSubmit={(e) => {
-                e.preventDefault();
-                login(new FormData(e.currentTarget));
-              }}
-            >
-              <section>
-                <h2>Informasi utama</h2>
-                <div className="fields">
-                  <label>
-                    Email kerja
-                    <input
-                      name="email"
-                      type="email"
-                      autoComplete="username"
-                      placeholder="Masukkan email kerja"
-                      required
-                    />
-                  </label>
-                  <label>
-                    Kata sandi
-                    <input
-                      name="password"
-                      type="password"
-                      autoComplete="current-password"
-                      placeholder="••••••••"
-                      required
-                    />
-                  </label>
-                </div>
-              </section>
-              <div className="actions">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    showPreview(true);
-                    setStatus("");
-                  }}
-                >
-                  Pratinjau modul
-                </button>
-                <button className="save" disabled={busy}>
-                  {busy ? "Memeriksa…" : "Masuk"}
-                </button>
-              </div>
-            </form>
-          </>
-        ) : current < 3 && session ? (
+        {current < 3 && session ? (
           <Admin
             key={current + "-" + session.revision}
             tab={current}

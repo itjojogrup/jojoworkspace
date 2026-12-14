@@ -38,7 +38,7 @@ function page(body, status = 200, headers = {}) {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "private, no-store",
         "content-security-policy":
-          "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+          "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
         "referrer-policy": "same-origin",
         "x-content-type-options": "nosniff",
         ...headers,
@@ -48,12 +48,16 @@ function page(body, status = 200, headers = {}) {
 }
 function login(error = "", recruitment = false) {
   return page(
-    `<div class="shell"><aside><h2><span>JOJO.</span> Workspace</h2><small>WORKSPACE</small><nav><b class="selected">Overview</b><span>Human Resources</span><span>Recruitment</span></nav><small>JOJO GROUP / INTERNAL</small></aside>
-<main><div class="top"><span>Workspace　/　Overview / Login Workspace</span><span class="badge">Akun uji</span></div>
-<div class="heading"><div><h1>Login Workspace</h1><p>Masuk ke Workspace untuk mencoba HR dan Recruitment.</p></div><button class="save" form="login">Masuk</button></div>
-${error ? '<p role="alert">' + esc(error) + "</p>" : ""}
-<form id="login" action="/login" method="post"><input type="hidden" name="view" value="${recruitment ? "recruitment" : "hr"}"><section><h2>Informasi utama</h2><div class="fields"><label>Email<input type="email" name="email" placeholder="Masukkan email uji" autocomplete="username" required></label><label>Kode akses uji<input type="password" placeholder="••••••••" name="code" autocomplete="current-password" required maxlength="80"></label></div></section>
-<div class="actions"><button class="save">Masuk</button></div></form><p>Gunakan kode uji, jangan masukkan kata sandi kantor. Sesi berlaku 30 menit.</p></main></div>`,
+    `<main class="signin"><div class="welcome"><div class="spark" aria-hidden="true"></div><div><h1>Halo,<br/>Tim JOJO! <span>👋</span></h1><p>Kelola data karyawan dan proses rekrutmen dalam satu ruang kerja.</p></div><small>© 2026 JOJO Group</small></div>
+<div class="entry"><div class="wordmark">JOJO Workspace</div>
+<div class="credentials"><h2>Selamat datang!</h2><p>Masuk ke Workspace untuk mencoba ${recruitment ? "Recruitment" : "Human Resources"}. Gunakan kode uji, bukan kata sandi kantor.</p>
+${error ? '<div role="alert">' + esc(error) + "</div>" : ""}
+<form id="login" action="/login" method="post"><input type="hidden" name="view" value="${recruitment ? "recruitment" : "hr"}">
+<input type="email" name="email" placeholder="Email uji" aria-label="Email uji" autocomplete="username" required>
+<input type="password" placeholder="Kode akses uji" aria-label="Kode akses uji" name="code" autocomplete="current-password" required maxlength="80">
+<button>Masuk</button></form>
+<a href="${recruitment ? "/" : "/recruitment"}">Buka ${recruitment ? "Human Resources" : "Recruitment"}</a>
+<details><summary>Butuh kode akses?</summary>Hubungi administrator JOJO untuk mendapatkan email dan kode uji. Sesi berlaku 30 menit.</details></div></div></main>`,
     error ? 401 : 200,
   );
 }

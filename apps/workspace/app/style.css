@@ -679,3 +679,230 @@ td button:not([role="switch"]),
     align-items: start;
   }
 }
+
+/* Shared sign-in layout for the workspace and the isolated pilot. */
+.signin {
+  display: grid;
+  grid-template-columns: 59% 41%;
+  min-height: 100vh;
+  min-height: 100svh;
+  max-width: none;
+  padding: 0;
+  background: white;
+  color: #18181b;
+  font-family: Inter, Arial, sans-serif;
+}
+.welcome,
+.entry {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  padding: clamp(42px, 10vh, 112px) 12vw 6vh;
+}
+.welcome {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  background:
+    radial-gradient(ellipse at 30% -20%, #535df2, transparent 70%),
+    linear-gradient(168deg, #393ecb, #111078);
+}
+.welcome:before,
+.welcome:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.welcome:before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 750 800' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='l' x2='0' y2='1'%3E%3Cstop stop-color='%23070c72' stop-opacity='.45'/%3E%3Cstop offset='1' stop-color='%23a1b6ff' stop-opacity='.23'/%3E%3C/linearGradient%3E%3Cpath id='p' d='M-300 640 Q20 230 440 53 Q580 480 -70 990' fill='none' stroke='url(%23l)' stroke-width='1.5'/%3E%3C/defs%3E%3Cuse href='%23p'/%3E%3Cuse href='%23p' x='48' y='50'/%3E%3Cuse href='%23p' x='96' y='100'/%3E%3Cuse href='%23p' x='144' y='150'/%3E%3Cuse href='%23p' x='192' y='200'/%3E%3Cuse href='%23p' x='240' y='250'/%3E%3C/svg%3E")
+    center/100% 100%;
+}
+.welcome:after {
+  opacity: 0.07;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");
+}
+.spark {
+  width: clamp(56px, 6.8vw, 106px);
+  aspect-ratio: 1;
+  background: currentColor;
+  clip-path: polygon(
+    45% 0,
+    55% 0,
+    55% 38%,
+    82% 11%,
+    89% 18%,
+    62% 45%,
+    100% 45%,
+    100% 55%,
+    62% 55%,
+    89% 82%,
+    82% 89%,
+    55% 62%,
+    55% 100%,
+    45% 100%,
+    45% 62%,
+    18% 89%,
+    11% 82%,
+    38% 55%,
+    0 55%,
+    0 45%,
+    38% 45%,
+    11% 18%,
+    18% 11%,
+    45% 38%
+  );
+}
+.welcome h1 {
+  font-size: clamp(44px, 5vw, 86px);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.welcome h1 span {
+  font-size: 0.85em;
+}
+.welcome p {
+  font-size: clamp(17px, 1.55vw, 25px);
+  line-height: 1.35;
+  margin: 1.6em 0 3em;
+  color: #eef0ff;
+  max-width: 24em;
+}
+.welcome small {
+  font-size: 14px;
+  color: #c3c8ff;
+}
+.entry {
+  padding-inline: 7vw;
+  grid-template-columns: minmax(0, 420px);
+  justify-content: center;
+}
+.wordmark,
+.credentials h2 {
+  font-weight: 750;
+  font-size: clamp(22px, 2.1vw, 36px);
+  letter-spacing: -0.04em;
+}
+.wordmark {
+  align-self: start;
+}
+.credentials {
+  margin: 44px 0;
+}
+.credentials p,
+.credentials details {
+  color: #606069;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.credentials p {
+  margin: 6px 0 24px;
+}
+.credentials input {
+  padding: 16px 10px;
+  border: 0;
+  border-bottom: 1px solid #c7c7cc;
+  border-radius: 0;
+  font: inherit;
+  font-size: 16px;
+  display: block;
+  width: 100%;
+  margin: 12px 0 20px;
+}
+.credentials input:focus {
+  outline: none;
+  border-color: #19191b;
+  box-shadow: 0 1px #19191b;
+  background: linear-gradient(white, #f6f6f7);
+}
+.credentials button:not([role="switch"]),
+.credentials a {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  background: white;
+  color: #19191b;
+  width: 100%;
+  border-radius: 8px;
+  padding: 14px;
+  border: 1px solid #dedee3;
+  margin: 14px 0;
+  font:
+    600 14px/1.35 Arial,
+    sans-serif;
+}
+.credentials button:first-of-type {
+  margin-top: 36px;
+  color: white;
+  background: #19191b;
+  border-color: #19191b;
+}
+.credentials button:hover,
+.credentials a:hover {
+  border-color: #353ac1;
+  color: #353ac1;
+}
+.credentials button:first-of-type:hover {
+  background: #3034bc;
+  color: white;
+}
+.credentials details {
+  text-align: center;
+  margin-top: 20px;
+}
+.credentials summary {
+  color: #272733;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+}
+@media (max-width: 950px) {
+  .welcome {
+    padding-inline: 7vw;
+  }
+  .entry {
+    padding-inline: 4vw;
+  }
+}
+@media (max-width: 720px) {
+  .signin {
+    display: flex;
+    flex-direction: column;
+  }
+  .welcome {
+    display: flex;
+    align-items: start;
+    gap: 20px;
+    padding: 34px 7vw;
+  }
+  .welcome h1 {
+    font-size: 34px;
+  }
+  .welcome p {
+    font-size: 15px;
+    margin: 12px 0 0;
+  }
+  .spark {
+    width: 38px;
+    flex: none;
+  }
+  .welcome small {
+    display: none;
+  }
+  .entry {
+    padding: 30px 7vw;
+  }
+  .wordmark {
+    font-size: 18px;
+  }
+  .credentials {
+    margin: 30px 0 0;
+  }
+  .credentials h2 {
+    font-size: 26px;
+  }
+}
