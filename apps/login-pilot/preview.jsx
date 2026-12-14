@@ -1,5 +1,7 @@
 import { render } from "preact";
 import { useState } from "preact/hooks";
+import Work, { areas, areaName, Switches } from "../workspace/app/work";
+import { catalog, toggle, parseSettings } from "../workspace/app/settings";
 import Admin from "../workspace/app/admin";
 const root = document.querySelector("#preview");
 const rows = JSON.parse(root.dataset.rows);
@@ -60,7 +62,7 @@ const data = {
 };
 function simulate(f) {
   const { action, name, code, id } = f;
-  if (action === "read") {
+  if (action === "read" || action === "recruitment_read") {
     const list = data.staff.filter(
       (s) =>
         (!f.brandFilter || s.brand_id == f.brandFilter) &&
@@ -121,9 +123,84 @@ function simulate(f) {
       }[action]
     ].push(item);
 }
+
+const storage = "jojo.pilot.modules.v1";
+const tasks = [];
+function initial() {
+  try {
+    const stored = localStorage.getItem(storage);
+    if (stored) return parseSettings(stored);
+  } catch {}
+  return { active: catalog.map(([id]) => id), mode: "manual" };
+}
 function Preview() {
+  const [settings, save] = useState(initial);
+  const [reviewer, switchActor] = useState(false);
+  const [warning, warn] = useState("");
   const [tab, choose] = useState(location.pathname === "/recruitment" ? 2 : 0);
-  const menus = ["Human Resources", "Master data", "Recruitment"];
+  const menus = [
+    "Human Resources",
+    "Master data",
+    "Recruitment",
+    "Administration",
+    ...areas.map(areaName),
+  ];
+  const visible = (i) =>
+    i === 3 ||
+    settings.active.includes(
+      i === 2 ? "recruitment" : i < 2 ? "hr" : areas[i - 4],
+    );
+  const current = visible(tab) ? tab : 3;
+  function change(id) {
+    const next = toggle(settings, id, true);
+    save(next);
+    warn("");
+    try {
+      localStorage.setItem(storage, JSON.stringify(next));
+    } catch {
+      warn("Pilihan hanya berlaku selama halaman ini dibuka.");
+    }
+  }
+  function work(f) {
+    const list = tasks.filter((t) => t.module === f.module);
+    if (f.action === "work_list")
+      return {
+        items: list
+          .slice(f.page * 50, f.page * 50 + 51)
+          .map((t) => ({ ...t, mine: t.actor === reviewer })),
+      };
+    if (f.action === "work_create")
+      tasks.unshift({
+        ...f,
+        actor: reviewer,
+        state: "draft",
+        id: String(serial++),
+        revision: 1,
+      });
+    if (f.action === "work_edit") {
+      const t = list.find((t) => t.id === f.id);
+      if (
+        !t ||
+        t.state !== "draft" ||
+        t.actor !== reviewer ||
+        String(t.revision) !== f.revision
+      )
+        throw Error("Draf tidak dapat diubah.");
+      Object.assign(t, f, { revision: t.revision + 1 });
+    }
+    if (f.action === "work_move") {
+      const t = list.find((t) => t.id === f.id);
+      if (
+        !t ||
+        String(t.revision) !== f.revision ||
+        (t.state === "review" && t.actor === reviewer)
+      )
+        throw Error("Ganti peninjau sebelum menyetujui.");
+      t.state = f.to;
+      t.revision++;
+    }
+    return {};
+  }
   return (
     <div className="shell">
       <aside>
@@ -132,34 +209,87 @@ function Preview() {
         </h2>
         <small>WORKSPACE</small>
         <nav>
-          {menus.map((title, i) => (
-            <button
-              key={title}
-              className={tab === i ? "selected" : ""}
-              onClick={() => {
-                choose(i);
-                history.replaceState(null, "", i === 2 ? "/recruitment" : "/");
-              }}
-            >
-              {title}
-            </button>
-          ))}
+          {menus.map(
+            (title, i) =>
+              visible(i) && (
+                <button
+                  key={title}
+                  className={current === i ? "selected" : ""}
+                  onClick={() => {
+                    choose(i);
+                    history.replaceState(
+                      null,
+                      "",
+                      i === 2 ? "/recruitment" : "/",
+                    );
+                  }}
+                >
+                  {title}
+                </button>
+              ),
+          )}
         </nav>
         <small>JOJO GROUP / INTERNAL</small>
       </aside>
       <main>
         <div className="top">
-          <span>Workspace　/　{menus[tab]}</span>
-          <span className="badge">HR Uji</span>
+          <span>Workspace　/　{menus[current]}</span>
+          <span className="badge">{reviewer ? "Owner Uji" : "HR Uji"}</span>
           <form action="/logout" method="post">
             <button>Keluar</button>
           </form>
         </div>
         <p className="notice">
-          Simulasi · {root.dataset.source} · Perubahan hilang saat halaman
+          Simulasi · {root.dataset.source} · Data simulasi hilang saat halaman
           dimuat ulang. Gunakan data fiktif.
         </p>
-        <Admin key={tab} tab={tab} token="" owner={true} simulate={simulate} />
+        {current === 3 ? (
+          <>
+            <div className="heading">
+              <div>
+                <h1>Pengaturan modul</h1>
+                <p>
+                  Pilihan disimpan di browser ini. Menonaktifkan modul
+                  menyembunyikan menu tanpa menghapus data simulasi.
+                </p>
+              </div>
+            </div>
+            {!visible(tab) && (
+              <p role="alert">
+                {menus[tab]} sedang nonaktif. Aktifkan modul untuk membuka menu
+                ini.
+              </p>
+            )}
+            {warning && <p role="alert">{warning}</p>}
+            <Switches
+              active={settings.active}
+              disabled={false}
+              change={change}
+            />
+          </>
+        ) : current >= 4 ? (
+          <>
+            <div className="bar">
+              <button className="save" onClick={() => switchActor(!reviewer)}>
+                Ganti peran ke {reviewer ? "HR" : "Owner"} Uji
+              </button>
+            </div>
+            <Work
+              key={current + "-" + reviewer}
+              area={areas[current - 4]}
+              role={reviewer ? "owner" : "hr"}
+              simulate={work}
+            />
+          </>
+        ) : (
+          <Admin
+            key={current}
+            tab={current}
+            token=""
+            owner={true}
+            simulate={simulate}
+          />
+        )}
       </main>
     </div>
   );

@@ -906,3 +906,21 @@ td button:not([role="switch"]),
     font-size: 26px;
   }
 }
+.shell nav button:not([role="switch"]) {
+  white-space: normal;
+  line-height: 1.35;
+}
+.hr .bar button[aria-pressed="true"] {
+  background: #fff1f2;
+  color: #c4141c;
+}
+@media (max-width: 850px) {
+  .shell nav {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .shell nav button:not([role="switch"]) {
+    font-size: 13px;
+    padding: 8px;
+  }
+}

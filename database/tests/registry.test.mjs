@@ -86,3 +86,78 @@ test("upgrade preserves existing decisions and never enables missing modules", a
     ["operations"],
   );
 });
+
+test("module work is scoped, versioned and requires an independent reviewer", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await migrate(db, files);
+  const org = await create(db, "QA"),
+    other = await create(db, "Other");
+  const sql = await readFile(
+    new URL("../../backend/core/src/admin/work.sql", import.meta.url),
+    "utf8",
+  );
+  for (const [i, role] of ["hr", "owner", "owner", "area_manager"].entries()) {
+    await db.query(
+      `WITH a AS (INSERT INTO workspace_core.account(organization_id,email,password_hash,role_code)
+ VALUES ($1,$2,'$argon2id$fixture',$3) RETURNING id)
+ INSERT INTO workspace_core.account_session SELECT decode($4,'hex'),id,now()+interval '5 minutes' FROM a`,
+      [
+        i === 2 ? other : org,
+        i + "@example.invalid",
+        role,
+        String(i).repeat(64),
+      ],
+    );
+  }
+  async function run(i, fields = {}) {
+    const { rows } = await db.query(sql, [
+      String(i).repeat(64),
+      JSON.stringify({ module: "operations", action: "work_list", ...fields }),
+    ]);
+    return rows.length ? JSON.parse(Object.values(rows[0])[0]) : null;
+  }
+  assert.equal(await run(0), null);
+  await toggle(db, org, "operations", true);
+  await toggle(db, other, "operations", true);
+  const { id } = await run(0, {
+    action: "work_create",
+    kind: "report",
+    title: "Report",
+    scope: "Store",
+    due: "2026-12-14",
+    target: "10",
+    actual: "8",
+  });
+  assert.equal((await run(2)).items.length, 0);
+  assert.equal(await run(3), null);
+  const edit = {
+    action: "work_edit",
+    id,
+    revision: "1",
+    kind: "report",
+    title: "Updated",
+    scope: "Store",
+    due: "2026-12-14",
+    target: "10",
+    actual: "9",
+  };
+  assert.equal(await run(1, edit), null);
+  assert.ok(await run(0, edit));
+  assert.equal((await run(0)).items[0].title, "Updated");
+  const move = { action: "work_move", id, revision: "2", to: "review" };
+  assert.equal(await run(2, move), null);
+  assert.ok(await run(0, move));
+  Object.assign(move, { revision: "3", to: "approved" });
+  assert.equal(await run(0, move), null);
+  assert.ok(await run(1, move));
+  assert.equal(await run(1, move), null);
+  await toggle(db, org, "operations", false);
+  assert.equal(await run(0), null);
+  await toggle(db, org, "operations", true);
+  assert.equal((await run(0)).items[0].state, "approved");
+  assert.equal(
+    (await db.query("select * from workspace_core.work_event")).rows.length,
+    4,
+  );
+});

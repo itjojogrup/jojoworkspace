@@ -1,7 +1,8 @@
 WITH principal AS (
  SELECT a.id actor,a.organization_id org,a.role_code,m.enabled
  FROM workspace_core.account_session s JOIN workspace_core.account a ON a.id=s.account_id
- JOIN workspace_core.module_setting m ON m.organization_id=a.organization_id AND m.module_code='hr'
+ JOIN workspace_core.module_setting m ON m.organization_id=a.organization_id AND m.module_code=CASE
+ WHEN ($2::text::jsonb)->>'action' IN ('recruitment_read','job','stage') THEN 'recruitment' ELSE 'hr' END
  WHERE s.token_hash=decode($1,'hex') AND s.expires_at>clock_timestamp() AND a.enabled
  FOR SHARE OF s,a,m
 ), auth AS (
@@ -12,7 +13,7 @@ brands AS (
  JOIN workspace_core.hr_brand h ON h.brand_id=b.id JOIN auth ON auth.org=h.organization_id WHERE b.is_active=1
 ), companies AS (
  SELECT c.id,c.name,c.brand_id FROM jojo_workspace_dev.companies c JOIN brands b ON b.id=c.brand_id
- JOIN workspace_core.hr_company h ON h.company_id=c.id JOIN auth ON auth.org=h.organization_id WHERE c.is_active=1
+ JOIN workspace_core.hr_company h ON h.company_id=c.id JOIN auth ON auth.org=h.organization_id WHERE c.is_active=1 AND ($2::text::jsonb)->>'action' NOT IN ('recruitment_read','job','stage')
 ), locations AS (
  SELECT l.id,l.name,l.brand_id,l.timezone_name FROM jojo_workspace_dev.locations l JOIN brands b ON b.id=l.brand_id WHERE l.is_active=1
 ), divisions AS (
@@ -23,7 +24,7 @@ brands AS (
 ), reasons AS (
  SELECT r.id,r.name FROM jojo_workspace_dev.exit_reasons r
  JOIN workspace_core.hr_event e ON e.action='reason' AND e.entity_id=r.id
- JOIN auth ON auth.org=e.organization_id WHERE r.is_active=1
+ JOIN auth ON auth.org=e.organization_id WHERE r.is_active=1 AND ($2::text::jsonb)->>'action'='read'
 ), recruiting AS (
  SELECT auth.org FROM auth JOIN workspace_core.module_setting m ON m.organization_id=auth.org
  WHERE m.module_code='recruitment' AND m.enabled FOR SHARE OF m

@@ -21,5 +21,9 @@ Run npm ci and npm test for form, cookie, escaping and origin checks.
 Run npm run build before uploading worker.mjs and assets.mjs together.
 The build packages the shared Admin component and workspace stylesheet.
 The root path opens HR and /recruitment opens the candidate board.
-All edits use in-memory simulation and reset on reload. Never enter real
+All business edits use in-memory simulation and reset on reload. Never enter real
 employee or applicant information in this preview.
+
+Administration toggles the eight modules. Only this non-sensitive selection
+persists in localStorage across reloads. The role switch simulates a second
+reviewer inside the work boards and never issues a native account session.

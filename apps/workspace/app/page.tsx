@@ -1,9 +1,9 @@
 "use client";
+import Work, { areas, areaName, Switches } from "./work";
 import Admin from "./admin";
 import Directory from "./directory";
 import { useEffect, useState } from "react";
 import {
-  catalog,
   defaults,
   parseSettings,
   toggle,
@@ -156,17 +156,26 @@ export default function Page() {
     }
   }
 
-  const canRead =
-    session && ["owner", "hr"].includes(session.role) && active.includes("hr");
+  const admin = session && ["owner", "hr"].includes(session.role);
   const menus = [
     "Human Resources",
     "Master data",
     "Recruitment",
     "Direktori",
     "Administration",
+    ...areas.map(areaName),
   ];
-  const current =
-    canRead && (tab !== 2 || active.includes("recruitment")) ? tab : 4;
+  function allowed(i: number) {
+    if (i === 4) return true;
+    if (!session) return false;
+    const id = i < 4 ? (i === 2 ? "recruitment" : "hr") : areas[i - 5];
+    return (admin || id === "self_service") && active.includes(id);
+  }
+  const current = allowed(tab)
+    ? tab
+    : menus.findIndex((_, i) => i !== 4 && allowed(i)) < 0
+      ? 4
+      : menus.findIndex((_, i) => i !== 4 && allowed(i));
   if (!ready) return <main>Memuat…</main>;
   if (!session && !preview)
     return (
@@ -180,7 +189,7 @@ export default function Page() {
               Tim JOJO! <span>👋</span>
             </h1>
             <p>
-              Kelola data karyawan dan proses rekrutmen dalam satu ruang kerja.
+              Kelola karyawan, rekrutmen, dan operasional dalam satu ruang kerja.
             </p>
           </div>
           <small>© 2026 JOJO Group</small>
@@ -244,8 +253,7 @@ export default function Page() {
         <nav>
           {menus.map(
             (t, i) =>
-              (i === 4 ||
-                (canRead && (i !== 2 || active.includes("recruitment")))) && (
+              allowed(i) && (
                 <button
                   key={t}
                   disabled={busy}
@@ -285,7 +293,14 @@ export default function Page() {
           )}
         </div>
         <div role="status">{status}</div>
-        {current < 3 && session ? (
+        {current >= 5 && session ? (
+          <Work
+            key={current + "-" + session.revision}
+            area={areas[current - 5]}
+            role={session.role}
+            token={session.token}
+          />
+        ) : current < 3 && session ? (
           <Admin
             key={current + "-" + session.revision}
             tab={current}
@@ -319,33 +334,11 @@ export default function Page() {
                 </button>
               )}
             </div>
-            <section>
-              <div className="sectionHead">
-                <h2>Available modules</h2>
-                <span>{active.length} / 8 active</span>
-              </div>
-              <div className="modules">
-                {catalog.map(([id, name, desc]) => (
-                  <article key={id}>
-                    <div>
-                      <h3>{name}</h3>
-                      <p>{desc}</p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      disabled={busy || session?.manage === false}
-                      aria-label={name}
-                      aria-checked={active.includes(id)}
-                      className={active.includes(id) ? "on" : "off"}
-                      onClick={() => changeModule(id)}
-                    >
-                      <i />
-                    </button>
-                  </article>
-                ))}
-              </div>
-            </section>
+            <Switches
+              active={active}
+              disabled={busy || session?.manage === false}
+              change={changeModule}
+            />{" "}
             {active.includes("finance") && (
               <section>
                 <h2>Payroll input source</h2>

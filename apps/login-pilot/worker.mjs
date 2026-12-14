@@ -48,7 +48,7 @@ function page(body, status = 200, headers = {}) {
 }
 function login(error = "", recruitment = false) {
   return page(
-    `<main class="signin"><div class="welcome"><div class="spark" aria-hidden="true"></div><div><h1>Halo,<br/>Tim JOJO! <span>👋</span></h1><p>Kelola data karyawan dan proses rekrutmen dalam satu ruang kerja.</p></div><small>© 2026 JOJO Group</small></div>
+    `<main class="signin"><div class="welcome"><div class="spark" aria-hidden="true"></div><div><h1>Halo,<br/>Tim JOJO! <span>👋</span></h1><p>Kelola karyawan, rekrutmen, dan operasional dalam satu ruang kerja.</p></div><small>© 2026 JOJO Group</small></div>
 <div class="entry"><div class="wordmark">JOJO Workspace</div>
 <div class="credentials"><h2>Selamat datang!</h2><p>Masuk ke Workspace untuk mencoba ${recruitment ? "Recruitment" : "Human Resources"}. Gunakan kode uji, bukan kata sandi kantor.</p>
 ${error ? '<div role="alert">' + esc(error) + "</div>" : ""}

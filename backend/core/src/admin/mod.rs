@@ -13,7 +13,20 @@ pub fn statement(data: &Value) -> Option<String> {
     }) {
         return None;
     }
-    if action == "read" {
+    if matches!(action, "work_list" | "work_create" | "work_edit" | "work_move") {
+        if !has("module") || (action == "work_edit" && !valid(&["id","revision"]))
+            || (matches!(action,"work_create" | "work_edit") && !valid(&["kind","title","scope","due"]))
+            || (action == "work_move" && !valid(&["id","revision","to"])) {
+            return None;
+        }
+        if let Some(page) = data.get("page") {
+            if page.as_str()?.parse::<u32>().ok()? > 100000 {
+                return None;
+            }
+        }
+        return Some(include_str!("work.sql").to_owned());
+    }
+    if matches!(action, "read" | "recruitment_read") {
         for key in ["page", "appPage"] {
             if let Some(page) = data.get(key) {
                 if page.as_str()?.parse::<u32>().ok()? > 100000 {

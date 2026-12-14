@@ -175,6 +175,11 @@ try {
     [id],
   );
   await request(admin, "read", {}, 403);
+  const recruitment = await request(admin, "recruitment_read");
+  assert.equal(recruitment.staff.length, 0);
+  assert.equal(recruitment.companies.length, 0);
+  assert.equal(recruitment.applications[0].stage, "Screening");
+  await request(admin, "create", employee, 403);
   console.log("Admin integration passed");
 } finally {
   await db.end();

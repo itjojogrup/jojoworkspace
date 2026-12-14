@@ -139,3 +139,10 @@ workspace on 127.0.0.1 port 55433, both imported schemas and the migrations
 and adapters above. Start the native API on 8080 against that same database
 and Next on 3000. Set POSTGRES_PASSWORD to the local database password.
 The test leaves synthetic organizations, accounts and business records behind.
+
+## Integrated workspace
+
+Apply migration 006 after 005 for the work boards. See
+[the module map](docs/modules.md) for current boundaries and acceptance checks.
+The pilot and the authenticated workspace share UI components. Their settings,
+sessions and business data are separate.

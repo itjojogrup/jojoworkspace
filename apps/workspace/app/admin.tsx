@@ -138,7 +138,7 @@ export default function Admin({
     wait(true);
     request(
       {
-        action: "read",
+        action: tab === 2 ? "recruitment_read" : "read",
         ...filters,
         query,
         page: String(page),
