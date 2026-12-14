@@ -27,3 +27,7 @@ employee or applicant information in this preview.
 Administration toggles the eight modules. Only this non-sensitive selection
 persists in localStorage across reloads. The role switch simulates a second
 reviewer inside the work boards and never issues a native account session.
+
+An optional PERSONAL_PILOT_DIGEST holds a separate email/code digest using
+the same encoding as LOGIN_DIGEST. Both grant only simulation access and
+share the pilot expiry date. Do not reuse any internal password here.

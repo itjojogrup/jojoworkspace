@@ -133,7 +133,7 @@ export default {
     const url = new URL(req.url);
     if (url.protocol !== "https:")
       return Response.redirect("https://" + url.host + "/", 301);
-    if (!env.LOGIN_DIGEST || !env.SESSION_KEY)
+    if ((!env.LOGIN_DIGEST && !env.PERSONAL_PILOT_DIGEST) || !env.SESSION_KEY)
       return page("Konfigurasi belum lengkap.", 503);
     if (Date.now() >= Date.parse("2026-12-21T17:00:00Z"))
       return page("Masa uji berakhir.", 410);
@@ -159,7 +159,9 @@ export default {
           "|" +
           (form.get("code") || "").trim(),
       );
-      if (!equal(d, env.LOGIN_DIGEST))
+      const shared = equal(d, env.LOGIN_DIGEST || "");
+      const personal = equal(d, env.PERSONAL_PILOT_DIGEST || "");
+      if (!shared && !personal)
         return login("Email atau kode akses tidak sesuai.", recruitment);
       const session = Date.now() + 1800000 + "." + crypto.randomUUID();
       return redirect(

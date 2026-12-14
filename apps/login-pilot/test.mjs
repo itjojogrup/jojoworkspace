@@ -12,12 +12,12 @@ const env = {
   API: { fetch: async () => Response.json(Array(8).fill({})) },
 };
 const origin = "https://localhost";
-const login = (value, host = origin) =>
+const login = (value, host = origin, user = email) =>
   worker.fetch(
     new Request(origin + "/login", {
       method: "POST",
       headers: { origin: host, "content-length": "100" },
-      body: new URLSearchParams({ email, code: value }),
+      body: new URLSearchParams({ email: user, code: value }),
     }),
     env,
   );
@@ -33,6 +33,21 @@ assert.equal((await get("")).headers.get("referrer-policy"), "same-origin");
 assert.equal((await login(code, "null")).status, 403);
 assert.equal((await login("wrong")).status, 401);
 assert.equal((await login(code, "https://another.invalid")).status, 403);
+const personal = randomUUID();
+const second = "personal@example.invalid";
+env.PERSONAL_PILOT_DIGEST = createHash("sha256")
+  .update(second + "|" + personal)
+  .digest("hex");
+assert.equal((await login(personal)).status, 401);
+assert.equal((await login(code, origin, second)).status, 401);
+const personalLogin = await login(personal, origin, second.toUpperCase());
+assert.equal(personalLogin.status, 303);
+assert.match(
+  await (
+    await get(personalLogin.headers.get("set-cookie").split(";")[0])
+  ).text(),
+  /id="preview"/,
+);
 const res = await login(code);
 assert.equal(res.status, 303);
 const cookie = res.headers.get("set-cookie").split(";")[0];
