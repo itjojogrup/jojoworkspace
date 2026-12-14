@@ -117,7 +117,7 @@ function Workspace() {
         ) : current >= 4 ? (
           <Work key={current} area={areas[current - 4]} role={settings.role} />
         ) : (
-          <Admin key={current} tab={current} token="" owner={owner} />
+          <Admin extended key={current} tab={current} token="" owner={owner} />
         )}
       </main>
     </div>

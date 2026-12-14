@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState, FormEvent } from "react";
 
+import { EmployeeFields, type Profile } from "./employee-fields";
+
 type Item = {
   id: number;
   name: string;
@@ -85,13 +87,16 @@ export default function Admin({
   token,
   owner,
   tab,
+  extended = false,
   simulate,
 }: {
   token: string;
   owner: boolean;
   tab: number;
+  extended?: boolean;
   simulate?: (body: object) => Data | void;
 }) {
+  const [profile, setProfile] = useState<Profile>({});
   const [data, set] = useState<Data | null>(null),
     [busy, wait] = useState(false),
     [message, notify] = useState(""),
@@ -126,7 +131,9 @@ export default function Admin({
         res.status === 403 || res.status === 401
           ? "Periksa sesi, hak akses, dan versi data. Muat ulang sebelum mencoba lagi."
           : res.status === 409
-            ? "Kode sudah digunakan."
+            ? action === "create" || action === "edit"
+              ? "Kode karyawan atau NIK sudah digunakan."
+              : "Kode sudah digunakan."
             : res.status === 400
               ? "Periksa isian dan tanggal."
               : "Layanan tidak tersedia. Muat ulang untuk memastikan status penyimpanan.",
@@ -160,11 +167,28 @@ export default function Admin({
       });
     return () => controller.abort();
   }, [token, filters, query, page, appPage, version]);
-  function start(
+  async function start(
     a: Action | null,
     s: Staff | null = null,
     c: Application | null = null,
   ) {
+    if (extended && a === "edit" && s) {
+      wait(true);
+      try {
+        setProfile(
+          await request({
+            action: "employee_profile",
+            id: String(s.id),
+            revision: s.revision,
+          }),
+        );
+      } catch (e) {
+        notify((e as Error).message);
+        return;
+      } finally {
+        wait(false);
+      }
+    } else setProfile({});
     dropTo("");
     edit(s);
     window.scrollTo(0, 0);
@@ -281,13 +305,36 @@ export default function Admin({
         )}
         <p role="status">{busy ? "Memproses…" : message}</p>
         {data && action && (
-          <form key={action} onSubmit={submit}>
+          <form
+            key={action}
+            onSubmit={submit}
+            className={
+              ["create", "edit"].includes(action) ? "employee-form" : ""
+            }
+          >
             <h2>
               {labels[action]} {staff?.name || app?.name}
             </h2>
+            {["create", "edit"].includes(action) &&
+              data &&
+              (!data.brands.length ||
+                !data.companies.length ||
+                !data.locations.length ||
+                !data.positions.length) && (
+                <p className="missing">
+                  Lengkapi brand, perusahaan, outlet, divisi dan jabatan di menu
+                  Master data sebelum menyimpan karyawan.
+                </p>
+              )}
+            {action === "edit" && (
+              <label>
+                Kode karyawan
+                <input readOnly value={staff?.code} />
+              </label>
+            )}
             {["brand", "create"].includes(action) && (
               <label>
-                Kode
+                {action === "create" ? "Kode karyawan" : "Kode"}
                 <input
                   name="code"
                   maxLength={action === "brand" ? 30 : 40}
@@ -297,7 +344,11 @@ export default function Admin({
             )}
             {!["exit", "stage"].includes(action) && (
               <label>
-                {action === "job" ? "Judul lowongan" : "Nama"}
+                {action === "job"
+                  ? "Judul lowongan"
+                  : ["create", "edit"].includes(action)
+                    ? "Nama lengkap"
+                    : "Nama"}
                 <input
                   required
                   name="name"
@@ -380,6 +431,9 @@ export default function Admin({
                 Tanggal masuk
                 <input type="date" name="join" required />
               </label>
+            )}
+            {extended && (action === "create" || action === "edit") && (
+              <EmployeeFields owner={owner} profile={profile} />
             )}
             {action === "exit" && (
               <>

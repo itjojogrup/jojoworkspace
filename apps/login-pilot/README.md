@@ -25,3 +25,11 @@ No public sign-up is available.
 Run npm ci and npm test. Deploy worker.mjs and generated assets.mjs together.
 GET /health checks the database function. Use /activate for enrollment,
 then / or /recruitment. Administration writes organization-wide settings.
+
+The Cloudflare employee editor uses EMPLOYEE_KEY_V1 (32 random bytes encoded
+as hex, stored as a Worker secret). Keep this key stable. Replacing it without
+migrating existing values breaks encrypted records and duplicate NIK checks.
+NIK, NPWP and bank numbers are write-only in the UI. The profile request
+requires an active HR session and a matching employee revision. Only owners
+can submit sealed values, family details and bank names. Run database/tests/web.sql
+as the schema owner to exercise the gateway with rolled-back fixtures.

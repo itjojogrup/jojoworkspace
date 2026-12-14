@@ -77,7 +77,8 @@ async function call(env, hash, input) {
         "Neon-Raw-Text-Output": "false",
       },
       body: JSON.stringify({
-        query: "SELECT jojo_workspace_dev.web_call($1::text,$2::text) AS result",
+        query:
+          "SELECT jojo_workspace_dev.web_call($1::text,$2::text) AS result",
         params: [hash, JSON.stringify(input)],
       }),
       signal: AbortSignal.timeout(12000),
@@ -116,7 +117,9 @@ function redirect(token = "", rec = false) {
     },
   });
 }
+
 const requirements = {
+  employee_profile: "id revision",
   read: "",
   recruitment_read: "",
   brand: "code name",
@@ -187,6 +190,11 @@ export default {
           if (!type.startsWith("application/json")) return api(null, 415);
           const body = await req.json().catch(() => null);
           if (!valid(body)) return api(null, 400);
+          if (
+            ["edit", "create"].includes(body.action) &&
+            !(await protectEmployee(body, env))
+          )
+            return api(null, 400);
           const result = await call(env, hash, body);
           if (result) return api(result);
           return api(
@@ -272,3 +280,53 @@ export default {
     }
   },
 };
+async function protectEmployee(body, env) {
+  for (const k of [
+    "nik_encrypted",
+    "npwp_encrypted",
+    "bank_account_encrypted",
+    "nik_hash",
+  ])
+    if (Object.hasOwn(body, k)) return false;
+  if (body.email && !/^[^\s@]+@[^\s@]+$/.test(body.email.trim())) return false;
+  if (
+    body.birth_date &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(body.birth_date) ||
+      body.birth_date >
+        new Date(Date.now() + 25200000).toISOString().slice(0, 10) ||
+      (body.join && body.birth_date > body.join))
+  )
+    return false;
+  if (body.children_count && !/^\d{1,3}$/.test(body.children_count))
+    return false;
+  for (const [field, pattern] of [
+    ["nik", /^\d{16}$/],
+    ["npwp", /^\d{15,16}$/],
+    ["bank_account", /^\d{1,40}$/],
+  ]) {
+    const value = body[field]?.trim();
+    delete body[field];
+    if (!value) continue;
+    if (!pattern.test(value)) return false;
+    if (!env.EMPLOYEE_KEY_V1) throw Error("offline");
+    const secret = { WEB_PEPPER: env.EMPLOYEE_KEY_V1 };
+    const raw = await sign(secret, "employee/aes/v1");
+    const key = await crypto.subtle.importKey(
+      "raw",
+      Uint8Array.from(raw.match(/../g), (x) => parseInt(x, 16)),
+      "AES-GCM",
+      false,
+      ["encrypt"],
+    );
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv, additionalData: enc.encode(field) },
+      key,
+      enc.encode(value),
+    );
+    body[field + "_encrypted"] = "v1." + hex(iv) + "." + hex(cipher);
+    if (field === "nik")
+      body.nik_hash = await sign(secret, "employee/nik/v1/" + value);
+  }
+  return true;
+}

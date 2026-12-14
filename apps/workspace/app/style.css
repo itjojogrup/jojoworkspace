@@ -924,3 +924,51 @@ td button:not([role="switch"]),
     padding: 8px;
   }
 }
+
+.hr .employee-form,
+.hr .employee-form .pairs,
+.hr .employee-form .placement {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+.hr .employee-form > :is(h2, .extras, .bar, .missing),
+.hr .employee-form .placement {
+  grid-column: 1/-1;
+}
+.hr .employee-form .placement {
+  display: contents;
+}
+.hr .employee-form label {
+  margin: 0;
+  min-width: 0;
+}
+.hr .employee-form details {
+  border-top: 1px solid #e4e7ec;
+  padding: 14px 0;
+}
+.hr .employee-form summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: #263449;
+}
+.hr .employee-form .pairs {
+  margin-top: 16px;
+}
+.hr .employee-form .missing {
+  background: #fff6df;
+  color: #794b08;
+  padding: 12px;
+  border-radius: 8px;
+  margin: 0;
+}
+.hr .employee-form .extras p {
+  font-size: 13px;
+  color: #536277;
+}
+@media (max-width: 640px) {
+  .hr .employee-form,
+  .hr .employee-form .pairs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

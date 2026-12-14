@@ -41,6 +41,15 @@ globalThis.fetch = async (url, init) => {
       revision: "1",
       active: ["hr"],
     });
+  if (x.action === "create") {
+    assert(!json.includes("0123456789012345"));
+    assert.match(x.nik_hash, /^[a-f0-9]{64}$/);
+    for (const k of ["nik", "bank_account", "npwp"]) {
+      assert(!(k in x));
+      assert.match(x[k + "_encrypted"], /^v1[.][0-9a-f]{24}[.][0-9a-f]+$/);
+    }
+    return result({ id: "1" });
+  }
   if (x.action === "read") return result({ staff: [] });
   return result();
 };
@@ -98,6 +107,25 @@ assert.equal(
   (await post("/api/admin", { action: "read" }, cookie)).status,
   200,
 );
+env.EMPLOYEE_KEY_V1 = crypto.randomUUID();
+const digits = "0123456789012345";
+const emp = {
+  action: "create",
+  name: "QA",
+  code: "QA",
+  join: "2025-01-01",
+  company: "1",
+  position: "1",
+  location: "1",
+  nik: digits,
+  npwp: digits,
+  bank_account: digits,
+};
+assert.equal(
+  (await post("/api/admin", { ...emp, nik: "123" }, cookie)).status,
+  400,
+);
+assert.equal((await post("/api/admin", emp, cookie)).status, 200);
 assert.equal((await post("/logout", {}, cookie)).status, 303);
 assert.equal(
   (await post("/api/admin", { action: "read" }, cookie)).status,
