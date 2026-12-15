@@ -143,8 +143,11 @@ env.DOC_SECRET = crypto.randomUUID();
 const bridge = {
   DOC_SECRET: env.DOC_SECRET,
   DOCS: {
-    async put(k, v) {
+    async put(k, v, options) {
+      assert.equal(options.onlyIf.get("If-None-Match"), "*");
+      if (objects.has(k)) return null;
       objects.set(k, v);
+      return { key: k };
     },
     async get(k) {
       return objects.has(k) ? { body: objects.get(k) } : null;
@@ -170,10 +173,11 @@ globalThis.fetch = async (url, init) => {
   if (x.action === "document") return result({ path: docPath });
   throw Error("unexpected");
 };
-const upload = async (content) => {
+const upload = async (content, includePhoto = false) => {
   const data = new FormData();
   data.set("payload", JSON.stringify(emp));
   data.set("cv", new Blob([content]), "cv.pdf");
+  if (includePhoto) data.set("ktp", new Blob([Uint8Array.of(255,216,255,224)]), "photo.jpg");
   const req = new Request(origin + "/api/admin", {
     method: "POST",
     headers: { origin, cookie },
@@ -237,3 +241,50 @@ for (const bad of [
     400,
   );
 console.log("Encrypted file, tamper detection and external link checks passed");
+
+
+// Rehearse rotation and rollback using only synthetic keys and private objects.
+const readDoc = () => get("/document?kind=cv&id=1", cookie);
+const legacy = [...objects.keys()][0];
+docPath = legacy;
+const previous = env.DOC_SECRET;
+bridge.DOC_SECRET_PREVIOUS = previous;
+bridge.DOC_SECRET = crypto.randomUUID();
+assert.equal(await (await readDoc()).text(), sample);
+env.DOC_SECRET = bridge.DOC_SECRET;
+env.DOC_WRITE_VERSION = "2";
+assert.equal((await upload(sample)).status, 503);
+assert.equal(docPath, legacy);
+env.DOC_KEY_V2 = "cd".repeat(32);
+assert.equal((await upload(sample + " new")).status, 200);
+const current = docPath;
+assert.match(current, /^workspace\/v2\/cv\/k2-/);
+assert.equal(await (await readDoc()).text(), sample + " new");
+const saved = objects.get(current);
+const originalUUID = crypto.randomUUID;
+try {
+  // Simulate an existing CV key after a successful photo upload.
+  crypto.randomUUID = () => current.split("/").pop().slice(3,-4);
+  assert.equal((await upload(sample + " conflict", true)).status, 503);
+  assert.equal(objects.size, 2);
+  assert.equal(objects.get(current), saved);
+  assert.equal(docPath, current);
+} finally {
+  crypto.randomUUID = originalUUID;
+}
+const backup = structuredClone(objects);
+objects.clear();
+assert.equal((await readDoc()).status, 503);
+for (const [key, value] of backup) objects.set(key, value);
+env.DOC_WRITE_VERSION = "1";
+env.DOC_SECRET = previous;
+assert.equal(await (await readDoc()).text(), sample + " new");
+docPath = legacy;
+assert.equal(await (await readDoc()).text(), sample);
+assert.equal((await upload(sample + " rollback")).status, 200);
+assert.ok(!docPath.includes("/k2-"));
+delete bridge.DOC_SECRET_PREVIOUS;
+assert.equal((await readDoc()).status, 503);
+env.DOC_SECRET = bridge.DOC_SECRET;
+assert.equal(await (await readDoc()).text(), sample + " rollback");
+console.log("Conditional writes, restore, key rotation and rollback passed");

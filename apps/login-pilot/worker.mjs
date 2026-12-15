@@ -324,7 +324,7 @@ export default {
         : null;
       if (!profile) return login("", rec, path === "/activate");
       return page(
-        `<div id="preview" data-profile="${esc(JSON.stringify({ ...profile, documents: !!env.DOC_SECRET && !!env.DOC_KEY_V1 }))}"></div><script src="/app.js"></script>`,
+        `<div id="preview" data-profile="${esc(JSON.stringify({ ...profile, documents: !!env.DOC_SECRET && !!writeKey(env) }))}"></div><script src="/app.js"></script>`,
       );
     } catch (e) {
       if (path === "/api/admin" || path === "/health")
@@ -393,7 +393,7 @@ async function protectEmployee(body, env) {
 async function storage(env, method, path, bytes) {
   if (
     !env.DOC_SECRET ||
-    !/^workspace\/v2\/(ktp|cv|logo)\/[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(path)
+    !/^workspace\/v2\/(ktp|cv|logo)\/(?:k2-)?[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(path)
   )
     throw Error("offline");
   const ts = String(Date.now()),
@@ -453,16 +453,22 @@ async function documents(req, env, hash) {
           : null;
     if (!ext || (key === "cv" ? ext !== "pdf" : ext === "pdf"))
       return api(null, 400);
-    body[field] = "workspace/v2/" + key + "/" + crypto.randomUUID() + "." + ext;
+    if (!writeKey(env)) throw Error("offline");
+    const prefix = env.DOC_WRITE_VERSION === "2" ? "k2-" : "";
+    body[field] = "workspace/v2/" + key + "/" + prefix + crypto.randomUUID() + "." + ext;
     uploads.push([
       body[field],
       await cryptDoc(env, body[field], bytes, "encrypt"),
     ]);
   }
   if (!uploads.length) return api(null, 400);
+  const created = [];
   let sent = false;
   try {
-    for (const [key, bytes] of uploads) await storage(env, "PUT", key, bytes);
+    for (const [key, bytes] of uploads) {
+      await storage(env, "PUT", key, bytes);
+      created.push(key);
+    }
     sent = true;
     const result = await call(env, hash, body);
     if (result) return api(result);
@@ -473,7 +479,7 @@ async function documents(req, env, hash) {
     throw e;
   } finally {
     if (!sent)
-      await Promise.allSettled(uploads.map(([k]) => storage(env, "DELETE", k)));
+      await Promise.allSettled(created.map((k) => storage(env, "DELETE", k)));
   }
 }
 function cleanPaths(body) {
@@ -538,11 +544,18 @@ function links(body) {
   }
   return true;
 }
+function writeKey(env) {
+  const version = env.DOC_WRITE_VERSION ?? "1";
+  if (!["1", "2"].includes(version)) return null;
+  const secret = env["DOC_KEY_V" + version];
+  return /^[0-9a-f]{64}$/.test(secret || "") ? secret : null;
+}
 async function cryptDoc(env, path, bytes, mode) {
-  if (!/^[0-9a-f]{64}$/.test(env.DOC_KEY_V1 || "")) throw Error("offline");
+  const secret = path.split("/").pop().startsWith("k2-") ? env.DOC_KEY_V2 : env.DOC_KEY_V1;
+  if (!/^[0-9a-f]{64}$/.test(secret || "")) throw Error("offline");
   const key = await crypto.subtle.importKey(
     "raw",
-    Uint8Array.from(env.DOC_KEY_V1.match(/../g), (h) => parseInt(h, 16)),
+    Uint8Array.from(secret.match(/../g), (h) => parseInt(h, 16)),
     "AES-GCM",
     false,
     [mode],
