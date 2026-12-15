@@ -1433,80 +1433,6 @@ td button:not([role="switch"]),
   gap: 13px;
   margin: 3px 0;
 }
-.ws nav .ws-parent svg:last-child {
-  margin-left: auto;
-  width: 16px;
-}
-.ws nav .ws-parent[aria-expanded="true"] svg:last-child {
-  transform: rotate(180deg);
-}
-.ws nav .ws-parent[aria-disabled="true"] {
-  cursor: default;
-}
-.ws
-  :is(.ws-side, .ws-sheet)
-  nav
-  .ws-parent:is([aria-expanded="true"], [data-current="true"]) {
-  color: #161922;
-  font-weight: 700;
-}
-.ws :is(.ws-side, .ws-sheet) nav .ws-link:hover {
-  background: #e6e8ec;
-}
-.ws .ws-tree {
-  margin: 0 4px 10px 21px;
-}
-.ws-tree > div {
-  padding: 1px 0 1px 18px;
-  position: relative;
-}
-.ws-tree > div::before,
-.ws-tree > div:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 52%;
-  width: 18px;
-  border: solid #d3d7de;
-  border-width: 0 0 1.5px 1.5px;
-  border-bottom-left-radius: 13px;
-}
-.ws-tree > div:not(:last-child)::after {
-  height: 100%;
-  width: 0;
-  border: 0;
-  border-left: 1.5px solid #d3d7de;
-  border-radius: 0;
-}
-.ws :is(.ws-side, .ws-sheet) nav .ws-tree .ws-link:not([role="switch"]) {
-  margin: 1px 0;
-  min-height: 44px;
-  padding-left: 15px;
-}
-.ws :is(.ws-side, .ws-sheet) nav .ws-link[aria-current="page"] {
-  background: white;
-  box-shadow:
-    0 2px 3px #19253417,
-    0 0 0 1px #20263406;
-  color: #161922;
-  font-weight: 700;
-}
-.ws :is(.ws-side, .ws-sheet) nav .ws-link[aria-current="page"]::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--red);
-  margin-left: auto;
-  flex-shrink: 0;
-}
-.ws.is-compact .ws-side nav .ws-link[aria-current="page"]::after {
-  display: none;
-}
-.ws.is-compact .ws-side nav .ws-link[aria-current="page"] {
-  color: var(--red);
-}
 @media (max-width: 850px) {
   .ws .ws-search input {
     font-size: 16px;
@@ -1598,18 +1524,6 @@ td button:not([role="switch"]),
     inset 0 1px 3px #ffffff52,
     0 2px 5px #ec650026;
   border-radius: 9px;
-}
-.ws :is(.ws-side, .ws-sheet) nav .ws-link[aria-current="page"]::after {
-  display: none;
-}
-.ws .ws-tree {
-  margin-left: 20px;
-}
-.ws .ws-tree > div {
-  padding-left: 12px;
-}
-.ws .ws-tree > div:before {
-  width: 12px;
 }
 .ws .ws-account b {
   background: #ffe1cd;
@@ -1933,4 +1847,83 @@ td button:not([role="switch"]),
   display: block;
   font-size: 12px;
   color: #636974;
+}
+
+.ws nav .ws-caption,
+.ws nav button.ws-parent:not([role="switch"]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  min-height: 32px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1.05px;
+  text-transform: uppercase;
+  color: #646870;
+  background: transparent;
+}
+.ws nav .ws-parent svg {
+  width: 15px;
+  height: 15px;
+}
+.ws nav .ws-parent[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.ws
+  nav
+  button.ws-parent[aria-expanded="false"][data-current="true"]:not(
+    [role="switch"]
+  ) {
+  color: var(--red);
+  background: #fff2e6;
+}
+.ws nav button.ws-parent:hover:not([role="switch"]) {
+  background: #f6f6f6;
+}
+.ws-group + .ws-group {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.ws .ws-search {
+  margin: 10px 2px;
+  background: white;
+}
+.ws-search kbd {
+  white-space: nowrap;
+  font: 500 11px system-ui;
+  background: #f4f4f4;
+  border: 1px solid #eee;
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+.ws .ws-side nav .ws-search {
+  position: sticky;
+  top: 4px;
+  z-index: 1;
+  box-shadow: 0 0 0 6px white;
+}
+.ws .ws-account small {
+  text-transform: capitalize;
+}
+.ws .ws-side nav .ws-tree .ws-link:not([role="switch"]) {
+  margin: 1px 0;
+  min-height: 38px;
+  padding-block: 8px;
+  scroll-margin-block: 56px 6px;
+}
+.ws .ws-side nav .ws-tree button.ws-link[aria-current="page"] {
+  font-weight: 650;
+  color: white;
+}
+.ws .ws-side nav .ws-tree button.ws-link:not([aria-current]):hover {
+  background: #f5f5f5;
+}
+.ws .ws-sheet nav button.ws-parent:not([role="switch"]) {
+  min-height: 42px;
+}
+.ws .ws-sheet nav .ws-tree button.ws-link:not([role="switch"]) {
+  min-height: 44px;
 }

@@ -54,21 +54,20 @@ export function Icon({ name }: { name: Glyph }) {
     </svg>
   );
 }
-const sections: [string, Glyph, Glyph[]][] = [
-  ["Kepegawaian", "people", ["people", "directory", "recruit", "file"]],
-  ["Kehadiran & cuti", "time", ["time", "self"]],
-  ["Operasional", "ops", ["ops", "chart", "training"]],
-  ["Penggajian", "finance", ["finance"]],
-  ["Pengaturan", "settings", ["data", "settings"]],
+const sections: [string, Glyph[]][] = [
+  ["Kepegawaian", ["people", "directory", "recruit", "file", "time", "self"]],
+  ["Operasional", ["ops", "chart", "training", "finance"]],
+  ["Administrasi", ["data", "settings"]],
 ];
 const terms: Partial<Record<Glyph, string>> = {
-  people: "hr pegawai mutasi penempatan ktp cv",
-  data: "brand outlet lokasi jabatan divisi perusahaan cv struktur organisasi master data",
-  recruit: "lowongan kandidat pelamar seleksi recruitment",
+  people: "hr pegawai mutasi penempatan ktp cv nonaktif resign tanggal lahir",
+  data: "brand outlet lokasi jabatan divisi perusahaan cv struktur organisasi master data alasan keluar",
+  recruit: "lowongan kandidat pelamar seleksi recruitment onboarding",
   time: "absen shift jadwal koreksi kehadiran attendance",
   self: "cuti izin surat permohonan",
+  file: "kontrak dokumen permintaan surat tinjauan",
   finance: "gaji payroll periode verifikasi",
-  ops: "harian planning daily report",
+  ops: "harian planning daily report tindakan perbaikan",
   training: "training evaluasi",
   chart: "evaluasi performance",
   settings: "administrasi aktifkan nonaktifkan modul",
@@ -144,13 +143,34 @@ export default function WorkspaceShell({
     .filter(allowed)
     .slice(0, 4);
   const active = keys[current];
-  const group = sections.find(([, , items]) => items.includes(active))?.[0];
-  const [expanded, expand] = useState<string | null>(group ?? null);
+  const group = sections.find(([, items]) => items.includes(active))?.[0];
+  const [closed, setClosed] = useState<string[]>([]);
   const [query, search] = useState("");
   const term = query.toLowerCase().trim();
+  const desktopSearch = useRef<HTMLInputElement>(null);
+  const mobileSearch = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    expand(group ?? null);
+    if (group) setClosed((prev) => prev.filter((t) => t !== group));
   }, [group, current]);
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "k")
+        return;
+      if (document.querySelector("dialog[open]") && !drawer.current?.open)
+        return;
+      e.preventDefault();
+      const wide = matchMedia("(min-width: 851px)").matches;
+      if (wide) setCompact(false);
+      else if (!drawer.current?.open) drawer.current?.showModal();
+      requestAnimationFrame(() => {
+        const field = wide ? desktopSearch.current : mobileSearch.current;
+        field?.focus();
+        field?.select();
+      });
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
   const toggle = () => {
     search("");
     try {
@@ -172,14 +192,19 @@ export default function WorkspaceShell({
   function go(i: number) {
     drawer.current?.close();
     search("");
-    expand(
-      sections.find(([, , items]) => items.includes(keys[i]))?.[0] ?? null,
+    setClosed((prev) =>
+      prev.filter(
+        (title) =>
+          !sections.some(
+            ([t, items]) => title === t && items.includes(keys[i]),
+          ),
+      ),
     );
     if (current !== i) select(i);
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
   }
-  function link(k: Glyph, mobile = false, child = false) {
+  function link(k: Glyph, mobile = false) {
     const i = keys.indexOf(k),
       label = menus[i];
     return (
@@ -193,65 +218,76 @@ export default function WorkspaceShell({
         title={label}
         onClick={() => go(i)}
       >
-        {!child && <Icon name={k} />}
+        <Icon name={k} />
         <span>{mobile ? short[k] : label}</span>
       </button>
     );
   }
-  function links(rail = false) {
-    if (rail)
-      return sections.flatMap(([, , items]) =>
-        items.filter(allowed).map((k) => link(k)),
-      );
-    const groups = sections.map(([title, icon, items]) => {
-      const available = items.filter(allowed);
-      const matches = available.filter((k) =>
-        [title, menus[keys.indexOf(k)], terms[k], short[k]]
+  function links(rail = false, mobile = false) {
+    const groups = sections.map(([title, items]) => {
+      const matches = items.filter(allowed).filter((k) => {
+        const words = [title, menus[keys.indexOf(k)], terms[k], short[k]]
           .join(" ")
-          .toLowerCase()
-          .includes(term),
-      );
+          .toLowerCase();
+        return rail || term.split(/\s+/).every((word) => words.includes(word));
+      });
       if (!matches.length) return null;
-      if (available.length === 1) return link(matches[0]);
-      const shown = Boolean(term) || expanded === title;
+      const shown = rail || !!term || !closed.includes(title);
       return (
         <div className="ws-group" key={title}>
-          <button
-            type="button"
-            className="ws-link ws-parent"
-            aria-expanded={shown}
-            aria-disabled={term ? true : undefined}
-            data-current={group === title}
-            onClick={() => {
-              if (!term) expand(shown ? null : title);
-            }}
-          >
-            <Icon name={icon} />
-            <span>{title}</span>
-            <Icon name="down" />
-          </button>
+          {!rail &&
+            (term ? (
+              <div className="ws-caption">{title}</div>
+            ) : (
+              <button
+                className="ws-parent"
+                type="button"
+                aria-expanded={shown}
+                data-current={group === title}
+                onClick={() =>
+                  setClosed((prev) =>
+                    shown ? [...prev, title] : prev.filter((t) => t !== title),
+                  )
+                }
+              >
+                {title}
+                <Icon name="down" />
+              </button>
+            ))}
           {shown && (
-            <div className="ws-tree">
-              {matches.map((k) => (
-                <div key={k}>{link(k, false, true)}</div>
-              ))}
-            </div>
+            <div className="ws-tree">{matches.map((k) => link(k))}</div>
           )}
         </div>
       );
     });
     return (
       <>
-        <label className="ws-search">
-          <Icon name="search" />
-          <input
-            type="search"
-            placeholder="Cari menu"
-            aria-label="Cari menu"
-            value={query}
-            onInput={(e) => search(e.currentTarget.value)}
-          />
-        </label>
+        {!rail && (
+          <label className="ws-search">
+            <Icon name="search" />
+            <input
+              type="search"
+              ref={mobile ? mobileSearch : desktopSearch}
+              placeholder="Cari menu"
+              aria-label="Cari menu"
+              aria-keyshortcuts="Control+k Meta+k"
+              value={query}
+              onInput={(e) => search(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) {
+                  e.preventDefault();
+                  search("");
+                }
+                if (e.key === "Enter" && term)
+                  e.currentTarget
+                    .closest("nav")
+                    ?.querySelector<HTMLButtonElement>(".ws-tree button")
+                    ?.click();
+              }}
+            />
+            {!mobile && !query && <kbd>Ctrl K</kbd>}
+          </label>
+        )}
         {groups.some(Boolean) ? (
           groups
         ) : (
@@ -264,7 +300,7 @@ export default function WorkspaceShell({
   }
   const open = () => {
     search("");
-    expand(group ?? null);
+    if (group) setClosed((prev) => prev.filter((t) => t !== group));
     drawer.current?.showModal();
   };
   const initials = organization
@@ -286,7 +322,7 @@ export default function WorkspaceShell({
           <b>{initials}</b>
           <div>
             <strong>{organization}</strong>
-            <small>Workspace internal</small>
+            <small>{role.replaceAll("_", " ")}</small>
           </div>
         </div>
       </aside>
@@ -357,7 +393,7 @@ export default function WorkspaceShell({
               <Icon name="close" />
             </button>
           </div>
-          <nav aria-label="Daftar modul">{links()}</nav>
+          <nav aria-label="Daftar modul">{links(false, true)}</nav>
         </div>
       </dialog>
     </div>
