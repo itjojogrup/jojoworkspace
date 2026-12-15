@@ -64,11 +64,15 @@ function Workspace() {
         history.replaceState(null, "", i === 2 ? "/recruitment" : "/");
       }}
       actions={
-        <form action="/logout" method="post">
-          <button aria-label="Keluar">
+        <details style={{ position: "relative" }}>
+          <summary aria-label="Pilihan keluar" style={{ cursor: "pointer", display: "flex", padding: "9px" }}>
             <SignOut />
-          </button>
-        </form>
+          </summary>
+          <form action="/logout" method="post" style={{ position: "absolute", right: 0, top: "100%", zIndex: 50, background: "white", padding: "8px", borderRadius: "12px", boxShadow: "0 4px 20px #0002", whiteSpace: "nowrap" }}>
+            <button type="submit">Keluar dari perangkat ini</button>
+            <button type="submit" formaction="/logout-all">Keluar dari semua perangkat</button>
+          </form>
+        </details>
       }
     >
       {current === 3 ? (

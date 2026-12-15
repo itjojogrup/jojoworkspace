@@ -180,6 +180,12 @@ export default {
       const hash = token ? await digest(token) : "";
       if (req.method === "POST") {
         if (req.headers.get("origin") !== url.origin) return api(null, 403);
+        if (path === "/logout-all") {
+          if (!hash) return api(null, 401);
+          const result = await call(env, hash, { action: "logout_all" });
+          if (!result?.ok) return api(null, 401);
+          return redirect();
+        }
         if (path === "/logout") {
           if (hash) await call(env, hash, { action: "logout" });
           return redirect();

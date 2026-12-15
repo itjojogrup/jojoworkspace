@@ -32,6 +32,15 @@ BEGIN
   DELETE FROM jojo_workspace_dev.account_session WHERE account_id=usr.account_uuid AND expires_at<=now();
   INSERT INTO jojo_workspace_dev.account_session VALUES(decode($1,'hex'),usr.account_uuid,now()+interval '30 minutes');
   RETURN NEXT '{"ok":true}'; RETURN;
+ ELSIF op_code='logout_all' THEN
+  DELETE FROM jojo_workspace_dev.account_session
+  WHERE account_id=(
+   SELECT s.account_id FROM jojo_workspace_dev.account_session s
+   JOIN jojo_workspace_dev.session_principal p ON p.id=s.account_id
+   WHERE s.token_hash=decode($1,'hex') AND s.expires_at>clock_timestamp() AND p.enabled
+  );
+  IF FOUND THEN RETURN NEXT '{"ok":true}'; END IF;
+  RETURN;
  ELSIF op_code='logout' THEN
   DELETE FROM jojo_workspace_dev.account_session WHERE token_hash=decode($1,'hex');
   RETURN NEXT '{"ok":true}'; RETURN;
