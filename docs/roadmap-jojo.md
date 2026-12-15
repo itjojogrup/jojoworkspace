@@ -1,6 +1,8 @@
 # JOJO Workspace · Tahapan implementasi
 Pembaruan 15 Desember 2026. Fokus rilis pertama adalah aplikasi Cloudflare dan dua skema Neon yang sudah dipakai JOJO Group. Tanda centang berarti tersedia dengan cakupan yang disebutkan. Uji pemakaian oleh HR dicatat terpisah.
 
+[Checklist pelaksanaan dan kriteria selesai](todo-jojo.md)
+
 ## 1. Data master dan integritas penempatan
 - [x] Tampilkan enam kelompok master aktif untuk Owner, dengan pencarian nama dan relasi. Alasan keluar dikelola Owner.
 - [x] Ubah nama dengan alasan, cek nama sebelumnya, batas organisasi dan catatan di hr_event.
