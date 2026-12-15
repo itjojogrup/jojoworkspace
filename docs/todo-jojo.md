@@ -26,8 +26,16 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 **Owner, administrator dan tim teknis.** Status terbuka berarti perlu implementasi atau bukti verifikasi. Gunakan lingkungan terisolasi dan data sintetis untuk pengujian. Jangan mencantumkan kunci, tautan dokumen privat atau identitas karyawan dalam bukti.
 
 - [ ] 0.1 · P0 · Wajibkan MFA untuk Owner, HR, administrator dan keuangan. Utamakan passkey atau kunci keamanan. Uji kehilangan perangkat dan pemulihan akun.
-- [ ] 0.2 · P0 · Siapkan dua identitas uji terpisah dengan izin minimum. Pastikan pembuat tidak dapat menyetujui transaksi sendiri dan peninjau yang sah dapat memutuskan.
-- [ ] 0.3 · P0 · Uji kedaluwarsa, logout semua perangkat dan pencabutan sesi setelah akun dinonaktifkan atau perannya berubah. Hubungkan bukti ke 2.1–2.3.
+- [x] 0.2 · P0 · Siapkan dua identitas uji terpisah dengan izin minimum. Pastikan pembuat tidak dapat menyetujui transaksi sendiri dan peninjau yang sah dapat memutuskan.
+- [x] 0.3 · P0 · Uji kedaluwarsa, logout semua perangkat dan pencabutan sesi setelah akun dinonaktifkan atau perannya berubah. Hubungkan bukti ke 2.1–2.3.
+
+**Bukti 0.2–0.3 · 15 Desember 2026 · Tim pengembang (Codex)**  
+[Perubahan](https://github.com/itjojogrup/jojoworkspace/commit/961ead65e57b1cf794b5040f4e29725996a2f9dc) · [Uji akses](../apps/login-pilot/access.test.mjs). Jalankan `npm test` dari `apps/login-pilot`. Lulus lokal di PGlite dengan migrasi 001–006 dan gateway hasil generator.
+
+- 0.2 — Lima akun sintetis. Supervisor mengajukan cuti, HR meninjau. Pembuat tidak bisa menyetujui sendiri. Laporan dapat dikembalikan dan diperbaiki. Hanya Owner organisasi yang sama bisa menyetujui periode keuangan. Riwayat perubahan diperiksa.
+- 0.3 — Token kedaluwarsa ditolak. Keluar satu perangkat dan semua perangkat diuji. Perubahan peran dan penonaktifan mencabut sesi lama, termasuk setelah aktivasi ulang. Sesi akun lain tetap berlaku. Pemeriksaan ini mendukung 2.1–2.3. Cakupan outlet dan pengelolaan akun lengkap masih terbuka.
+- [ ] Verifikasi rilis oleh administrator. Terapkan ulang fungsi sesuai [panduan gateway](../apps/login-pilot/README.md) sebelum merilis Worker hasil build. Uji pilihan Keluar di dua perangkat dengan akun uji terisolasi. Neon dan Cloudflare belum diverifikasi.
+
 - [ ] 0.4 · P0 · Tinjau hak akun aplikasi Neon, fungsi dengan hak pemilik, akses Cloudflare dan pembatasan penyimpanan R2. Pastikan akses langsung tanpa izin ditolak.
 - [ ] 0.5 · P0 · Verifikasi cakupan WAF dan pembatasan permintaan pada alamat yang benar-benar dipakai. Uji login, aktivasi, API dan unduhan secara terkendali. Catat kontrol pengganti bila perlu.
 - [ ] 0.6 · P0 · Tetapkan target kehilangan data dan waktu pemulihan bersama Owner. Verifikasi retensi cadangan Neon dan pulihkan ke lingkungan terpisah. Cocokkan jumlah baris, relasi dan waktu pemulihan.
