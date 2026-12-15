@@ -1,5 +1,6 @@
 "use client";
 import Work, { areas, areaName, Switches } from "./work";
+import WorkspaceShell, { SignOut } from "./workspace-shell";
 import Admin from "./admin";
 import Directory from "./directory";
 import { useEffect, useState } from "react";
@@ -189,7 +190,8 @@ export default function Page() {
               Tim JOJO! <span>👋</span>
             </h1>
             <p>
-              Kelola karyawan, rekrutmen, dan operasional dalam satu ruang kerja.
+              Kelola karyawan, rekrutmen, dan operasional dalam satu ruang
+              kerja.
             </p>
           </div>
           <small>© 2026 JOJO Group</small>
@@ -244,131 +246,106 @@ export default function Page() {
       </main>
     );
   return (
-    <div className="shell">
-      <aside>
-        <h2>
-          <span>JOJO.</span> Workspace
-        </h2>
-        <small>WORKSPACE</small>
-        <nav>
-          {menus.map(
-            (t, i) =>
-              allowed(i) && (
-                <button
-                  key={t}
-                  disabled={busy}
-                  className={current === i ? "selected" : ""}
-                  onClick={() => {
-                    choose(i);
-                    setStatus("");
-                  }}
-                >
-                  {t}
-                </button>
-              ),
-          )}
-        </nav>
-        <small>JOJO GROUP / INTERNAL</small>
-      </aside>
-      <main>
-        <div className="top">
-          <span>
-            Workspace　/　
-            {menus[current]}
-          </span>
-          {session ? (
-            <>
-              <span className="badge">{session.role.toUpperCase()}</span>
-              <button disabled={busy} onClick={() => sync(session.token)}>
-                Muat ulang
-              </button>
-              <button disabled={busy} onClick={logout}>
-                Keluar
-              </button>
-            </>
-          ) : (
-            <span className="badge">
-              {preview ? "Pratinjau" : "Akun berwenang"}
-            </span>
-          )}
-        </div>
-        <div role="status">{status}</div>
-        {current >= 5 && session ? (
-          <Work
-            key={current + "-" + session.revision}
-            area={areas[current - 5]}
-            role={session.role}
-            token={session.token}
-          />
-        ) : current < 3 && session ? (
-          <Admin
-            key={current + "-" + session.revision}
-            tab={current}
-            token={session.token}
-            owner={session.manage}
-          />
-        ) : current === 3 && session ? (
-          <Directory token={session.token} key={session.revision} />
-        ) : (
+    <WorkspaceShell
+      current={current}
+      menus={menus}
+      busy={busy}
+      visible={allowed}
+      organization={session?.organization || "JOJO Group"}
+      role={session?.role || "Pratinjau"}
+      select={(i) => {
+        choose(i);
+        setStatus("");
+      }}
+      actions={
+        session && (
           <>
-            <div className="heading">
-              <div>
-                <h1>Pengaturan modul</h1>
-                <p>
-                  {!session
-                    ? "Pratinjau lokal. Perubahan hanya berlaku di browser ini."
-                    : session.manage
-                      ? "Perubahan langsung disimpan untuk perusahaan ini."
-                      : "Akses hanya baca."}
-                </p>
-              </div>
-              {!session && (
-                <button
-                  className="save"
-                  onClick={() => {
-                    showPreview(false);
-                    setStatus("");
-                  }}
-                >
-                  Kembali ke login
-                </button>
-              )}
-            </div>
-            <Switches
-              active={active}
-              disabled={busy || session?.manage === false}
-              change={changeModule}
-            />{" "}
-            {active.includes("finance") && (
-              <section>
-                <h2>Payroll input source</h2>
-                <p>Absensi bukan prasyarat penggajian manual.</p>
-                <label htmlFor="mode">Overtime data source</label>
-                <select
-                  id="mode"
-                  disabled={busy || session?.manage === false}
-                  value={mode}
-                  onChange={(e) =>
-                    save({ ...settings, mode: e.target.value as Mode })
-                  }
-                >
-                  <option value="manual">Manual input</option>
-                  <option value="import">Excel import (planned)</option>
-                  <option value="integrated" disabled={!attendance}>
-                    Attendance integration (planned)
-                  </option>
-                  <option value="hybrid" disabled={!attendance}>
-                    Hybrid (planned)
-                  </option>
-                </select>
-                {!attendance && (
-                  <p>Aktifkan Attendance untuk memilih integrasi.</p>
-                )}
-              </section>
-            )}
+            <button disabled={busy} onClick={() => sync(session.token)}>
+              Muat ulang
+            </button>
+            <button aria-label="Keluar" disabled={busy} onClick={logout}>
+              <SignOut />
+            </button>
           </>
-        )}
-      </main>
-    </div>
+        )
+      }
+    >
+      <div role="status">{status}</div>
+      {current >= 5 && session ? (
+        <Work
+          key={current + "-" + session.revision}
+          area={areas[current - 5]}
+          role={session.role}
+          token={session.token}
+        />
+      ) : current < 3 && session ? (
+        <Admin
+          key={current + "-" + session.revision}
+          tab={current}
+          token={session.token}
+          owner={session.manage}
+        />
+      ) : current === 3 && session ? (
+        <Directory token={session.token} key={session.revision} />
+      ) : (
+        <>
+          <div className="heading">
+            <div>
+              <h1>Pengaturan modul</h1>
+              <p>
+                {!session
+                  ? "Pratinjau lokal. Perubahan hanya berlaku di browser ini."
+                  : session.manage
+                    ? "Perubahan langsung disimpan untuk perusahaan ini."
+                    : "Akses hanya baca."}
+              </p>
+            </div>
+            {!session && (
+              <button
+                className="save"
+                onClick={() => {
+                  showPreview(false);
+                  setStatus("");
+                }}
+              >
+                Kembali ke login
+              </button>
+            )}
+          </div>
+          <Switches
+            active={active}
+            disabled={busy || session?.manage === false}
+            change={changeModule}
+          />{" "}
+          {active.includes("finance") && (
+            <section>
+              <h2>Payroll input source</h2>
+              <p>Absensi bukan prasyarat penggajian manual.</p>
+              <label htmlFor="mode">Overtime data source</label>
+              <select
+                id="mode"
+                disabled={busy || session?.manage === false}
+                value={mode}
+                onChange={(e) =>
+                  save({ ...settings, mode: e.target.value as Mode })
+                }
+              >
+                <option value="manual">Manual input</option>
+                <option value="import">Excel import (planned)</option>
+                <option value="integrated" disabled={!attendance}>
+                  Attendance integration (planned)
+                </option>
+                <option value="hybrid" disabled={!attendance}>
+                  Hybrid (planned)
+                </option>
+              </select>
+              {!attendance && (
+                <p>Aktifkan Attendance untuk memilih integrasi.</p>
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </WorkspaceShell>
   );
 }

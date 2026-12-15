@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { useState } from "preact/hooks";
 import Work, { areas, areaName, Switches } from "../workspace/app/work";
+import WorkspaceShell, { SignOut } from "../workspace/app/workspace-shell";
 import Admin from "../workspace/app/admin";
 const root = document.querySelector("#preview");
 function Workspace() {
@@ -51,83 +52,62 @@ function Workspace() {
     }
   }
   return (
-    <div className="shell">
-      <aside>
-        <h2>
-          <span>JOJO.</span> Workspace
-        </h2>
-        <small>WORKSPACE</small>
-        <nav>
-          {menus.map(
-            (title, i) =>
-              visible(i) && (
-                <button
-                  key={title}
-                  className={current === i ? "selected" : ""}
-                  onClick={() => {
-                    choose(i);
-                    history.replaceState(
-                      null,
-                      "",
-                      i === 2 ? "/recruitment" : "/",
-                    );
-                  }}
-                >
-                  {title}
-                </button>
-              ),
-          )}
-        </nav>
-        <small>JOJO GROUP / INTERNAL</small>
-      </aside>
-      <main>
-        <div className="top">
-          <span>Workspace　/　{menus[current]}</span>
-          <span className="badge">
-            {settings.organization + " · " + settings.role.toUpperCase()}
-          </span>
-          <form action="/logout" method="post">
-            <button>Keluar</button>
-          </form>
-        </div>
-        {current === 3 ? (
-          <>
-            <div className="heading">
-              <div>
-                <h1>Pengaturan modul</h1>
-                <p>
-                  Perubahan disimpan untuk organisasi ini. Menonaktifkan modul
-                  tidak menghapus data.
-                </p>
-              </div>
-            </div>
-            {!visible(tab) && (
-              <p role="alert">
-                {menus[tab]} sedang nonaktif. Aktifkan modul untuk membuka menu
-                ini.
+    <WorkspaceShell
+      current={current}
+      menus={menus}
+      busy={busy}
+      visible={visible}
+      organization={settings.organization}
+      role={settings.role}
+      select={(i) => {
+        choose(i);
+        history.replaceState(null, "", i === 2 ? "/recruitment" : "/");
+      }}
+      actions={
+        <form action="/logout" method="post">
+          <button aria-label="Keluar">
+            <SignOut />
+          </button>
+        </form>
+      }
+    >
+      {current === 3 ? (
+        <>
+          <div className="heading">
+            <div>
+              <h1>Pengaturan modul</h1>
+              <p>
+                Perubahan disimpan untuk organisasi ini. Menonaktifkan modul
+                tidak menghapus data.
               </p>
-            )}
-            {warning && <p role="alert">{warning}</p>}
-            <Switches
-              active={settings.active}
-              disabled={!owner || busy}
-              change={change}
-            />
-          </>
-        ) : current >= 4 ? (
-          <Work key={current} area={areas[current - 4]} role={settings.role} />
-        ) : (
-          <Admin
-            documents={!!JSON.parse(root.dataset.profile).documents}
-            extended
-            key={current}
-            tab={current}
-            token=""
-            owner={owner}
+            </div>
+          </div>
+          {!visible(tab) && (
+            <p role="alert">
+              {menus[tab]} sedang nonaktif. Aktifkan modul untuk membuka menu
+              ini.
+            </p>
+          )}
+          {warning && <p role="alert">{warning}</p>}
+          <Switches
+            active={settings.active}
+            disabled={!owner || busy}
+            change={change}
           />
-        )}
-      </main>
-    </div>
+        </>
+      ) : current >= 4 ? (
+        <Work key={current} area={areas[current - 4]} role={settings.role} />
+      ) : (
+        <Admin
+          documents={!!JSON.parse(root.dataset.profile).documents}
+          extended
+          key={current}
+          tab={current}
+          token=""
+          owner={owner}
+        />
+      )}
+    </WorkspaceShell>
   );
 }
 render(<Workspace />, root);
