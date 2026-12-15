@@ -67,6 +67,23 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [ ] 2.8 · Petakan pengajuan umum ke tabel khusus tiap modul. Uji migrasi ulang, rekonsiliasi jumlah, pemulihan dan pelestarian jejak persetujuan sebelum setiap peralihan.
 - [ ] 2.9 · Atur jalur persetujuan per transaksi dari karyawan, Supervisor Outlet, Manajer Area, Manajer Operasional, HR hingga Owner. Uji batas kewenangan, pengganti sementara dan jalur singkat untuk transaksi rutin.
 
+<a id="rbac-jojo"></a>
+
+### Rincian penerapan hak akses 2.2 dan 2.3
+
+Gunakan [rancangan peran dan cakupan](roadmap-jojo.md#akses-jojo). Owner dan HR memutuskan matriks. Tim teknis mengimplementasikan dan menyertakan bukti uji tanpa data pribadi. Tugas 0.1–0.4 tetap menjadi prasyarat perluasan akses.
+
+- [ ] 2.10 · Dokumentasikan akses aktual lima peran dan jalur pemeriksaan lama. Petakan jabatan ke tanggung jawab bisnis tanpa memberikan izin otomatis.
+- [ ] 2.11 · Putuskan kebutuhan IT Administrator, Finance, Recruiter, Trainer, Employee dan Auditor. Catat persetujuan, penolakan atau penundaan per peran.
+- [ ] 2.12 · Susun matriks peran × modul × tindakan × cakupan. Bedakan lihat, buat, ubah, nonaktifkan, setujui, baca data sensitif, unduh, ekspor dan kelola modul.
+- [ ] 2.13 · Isi katalog `permissions` dan pemetaan `role_permissions` dari matriks yang disetujui. Uji migrasi dua kali tanpa duplikasi, pertahankan akses Owner dan siapkan pemulihan.
+- [ ] 2.14 · Kelola penugasan melalui `workspace_role_grants`. Validasi organisasi, brand, CV, area, outlet atau kepemilikan pribadi. Uji perpindahan outlet dan pencabutan penugasan lama.
+- [ ] 2.15 · Hubungkan peran Workspace dengan perekrut yang ditugaskan melalui `hr_recruiter`. Uji ADMIN dan RECRUITER secara terpisah, termasuk perekrut nonaktif dan akun tanpa pemetaan.
+- [ ] 2.16 · Terapkan pemeriksaan izin terpusat di backend dan sesuaikan menu. Tolak akses tanpa izin eksplisit. Bandingkan hasil dengan aturan lama sebelum beralih.
+- [ ] 2.17 · Uji akun rangkap HR dan Recruiter dengan cakupan berbeda. Pastikan hak dan cakupan tidak tercampur, tidak ada eskalasi mandiri dan pembuat tidak dapat menyetujui transaksi sendiri.
+- [ ] 2.18 · Catat pemberi akses, alasan, nilai lama dan baru, serta waktu perubahan. Uji pencabutan pada sesi berjalan, delegasi kedaluwarsa dan peninjauan akses berkala.
+- [ ] 2.19 · Jalankan uji izin dan penolakan untuk tiap peran melalui UI dan API. Gunakan dua manajer beda area, dua outlet dan dua organisasi. Verifikasi pencarian, laporan, ekspor, dokumen privat, slip pribadi dan modul nonaktif. Minta persetujuan Owner dan HR sebelum perluasan akses.
+
 ## 3. Siklus kerja karyawan
 
 **HR.** Gunakan hasil tahap 1 dan 2.

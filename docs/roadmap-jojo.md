@@ -44,6 +44,32 @@ P0 mencakup tahap 0–3 dan verifikasi akhir tahap 11. P1 mencakup tahap 4–7. 
 
 [Checklist tahap 11](todo-jojo.md#tahap-11) mempertahankan nomor 10.3–10.10 agar referensi lama tetap berlaku. Akuntansi umum, pembelian, stok bahan baku dan penjualan merupakan calon lingkup ERP terpisah.
 
+<a id="akses-jojo"></a>
+
+## Tahap 2 · Peran dan hak akses (P0)
+
+**Kondisi Neon pada 15 Desember 2026.** Workspace memiliki lima peran sistem dan satu akun internal aktif (Owner). Tabel `permissions`, `role_permissions` dan `workspace_role_grants` masih kosong. Pemeriksaan akses yang ada berjalan melalui kode dan fungsi database. Ada 44 jabatan aktif di `positions`. Jabatan digunakan untuk struktur kerja dan tidak otomatis memberikan hak aplikasi.
+
+**Target yang perlu disetujui Owner dan HR.** Pertahankan lima peran yang ada. Evaluasi enam tambahan berikut melalui [tugas 2.10–2.19](todo-jojo.md#rbac-jojo). Kolom akses adalah rancangan untuk diuji.
+
+| Peran | Status di Workspace | Usulan cakupan dan batas |
+|---|---|---|
+| Owner | Ada · `owner` | Organisasi sendiri, pengaturan modul dan persetujuan sesuai mandat. Dilarang menyetujui transaksi sendiri. |
+| HR | Ada · `hr` | Data SDM sesuai penugasan. Izin terpisah untuk dokumen privat, gaji dan ekspor. |
+| Manager Operasional | Ada · `operations_manager` | Target, laporan, kehadiran dan pelatihan di unit penugasan. |
+| Manager Area | Ada · `area_manager` | Outlet di area penugasan, termasuk rekap dan peninjauan laporan. |
+| Supervisor Outlet | Ada · `outlet_supervisor` | Tim, jadwal dan laporan outlet yang ditugaskan. |
+| IT Administrator | Usulan | Administrasi teknis dan akun. Tanpa akses otomatis ke KTP, gaji atau pemberian izin kepada diri sendiri. |
+| Finance | Usulan | Payroll dan data minimum yang diperlukan sesuai CV. Pisahkan penyusun dari penyetuju. |
+| Recruiter | Usulan integrasi | Lowongan dan kandidat yang ditugaskan. Tanpa hak HR otomatis. |
+| Trainer | Usulan | Program, peserta dan hasil evaluasi yang ditugaskan. |
+| Employee | Usulan | Profil, pengajuan, absensi, pelatihan dan slip milik sendiri sesuai kebijakan. |
+| Auditor | Usulan | Baca saja dalam cakupan dan masa penugasan. Ekspor memerlukan izin tersendiri. |
+
+Di `jojo_recruitment_dev.recruiters`, nilai yang diizinkan adalah `ADMIN` dan `RECRUITER`. Ada satu perekrut aktif saat pemeriksaan. Verifikasi pemetaan melalui `hr_recruiter`. Jangan menyamakan ADMIN rekrutmen dengan Owner Workspace.
+
+**Aturan penerimaan.** Setiap permintaan harus cocok dengan organisasi, modul aktif, tindakan dan cakupan dari penugasan yang sama. Tolak bila tidak ada izin yang cocok. Satu akun boleh merangkap HR dan Recruiter. Uji agar izin dari satu peran tidak meluas ke cakupan peran lain dan larangan menyetujui transaksi sendiri tetap berlaku.
+
 ## Aturan setiap rilis
 - Gunakan tabel domain untuk transaksi khusus. Petakan pengajuan lama di work_item sebelum beralih agar riwayat tidak hilang.
 - Uji dengan data sintetis, verifikasi versi database, jalankan pemeriksaan izin, lalu cek deployment dan fungsi utama.
