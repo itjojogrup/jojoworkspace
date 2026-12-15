@@ -2,6 +2,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const icons = {
+  list: "M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1",
+  columns: "M3 4h18v16H3z M9 4v16M15 4v16",
+  pin: "M12 22Q4 14 4 9a8 8 0 1 1 16 0q0 5-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  shop: "M3 10l2-6h14l2 6q-2 4-6 1-3 3-6 0-4 3-6-1M5 12v8h14v-8M9 20v-5h6v5",
+  building: "M4 21V3h11v18M15 9h5v12H2M8 7h3M8 11h3M8 15h3",
+  check: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3 3 7-7",
+  flag: "M5 21V4q4-3 8 0t7 0v10q-3 3-7 0t-8 0",
+  pause: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M10 8v8m4-8v8",
+
   down: "M6 9l6 6 6-6",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
   people:
@@ -28,7 +37,7 @@ const icons = {
   exit: "M10 4H4v16h6m5-13 5 5-5 5M8 12h12",
 };
 type Glyph = keyof typeof icons;
-function Icon({ name }: { name: Glyph }) {
+export function Icon({ name }: { name: Glyph }) {
   return (
     <svg
       aria-hidden="true"
@@ -269,8 +278,8 @@ export default function WorkspaceShell({
     <div className={"shell ws" + (compact ? " is-compact" : "")}>
       <aside className="ws-side">
         <div className="ws-logo">
-          <strong>JOJO.</strong>
-          <span>Workspace</span>
+          <strong aria-label="JOJO">J</strong>
+          <span>JOJO Workspace</span>
         </div>
         <nav aria-label="Navigasi utama">{links(compact)}</nav>
         <div className="ws-account" title={organization}>

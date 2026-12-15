@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, FormEvent } from "react";
 
+import { Icon } from "./workspace-shell";
 import DocumentField from "./document-field";
 import { EmployeeFields, type Profile } from "./employee-fields";
 
@@ -116,6 +117,8 @@ export default function Admin({
   extended?: boolean;
   simulate?: (body: object) => Data | void;
 }) {
+  const [view, setView] = useState("Papan");
+  const [draft, setDraft] = useState("");
   const [hires, setHires] = useState<Hire[]>([]);
   const [hire, chooseHire] = useState<Hire | null>(null);
   const [outlet, setOutlet] = useState(0);
@@ -313,6 +316,22 @@ export default function Admin({
       </div>
     );
 
+  const filterCount =
+    Object.values(filters).filter(Boolean).length + Number(!!query);
+  const staffPage = data?.staff?.slice(0, 50) ?? [];
+  const groups = [
+    [
+      "flag",
+      "Perlu ditinjau",
+      staffPage.filter((s) => s.active && s.gaps?.length),
+    ],
+    [
+      "check",
+      "Aktif lainnya",
+      staffPage.filter((s) => s.active && !s.gaps?.length),
+    ],
+    ["pause", "Nonaktif", staffPage.filter((s) => !s.active)],
+  ] as const;
   const lanes = ["Applied", "Screening", "Interview", "Offering"];
   const titles = ["Pelamar baru", "Review", "Interview", "Offer"];
   const metrics =
@@ -355,17 +374,44 @@ export default function Admin({
             </button>
           )}
         </div>
-        {metrics && !action && tab !== 1 && (
-          <div className="metrics">
-            {metrics.map(([label, value, hint]) => (
-              <div key={label}>
-                {label}
-                <strong>{value ?? "—"}</strong>
-                <small>{hint}</small>
-              </div>
+        {data && !action && tab === 0 && (
+          <div
+            className="view-tabs"
+            role="group"
+            aria-label="Tampilan karyawan"
+          >
+            {(
+              [
+                ["columns", "Papan"],
+                ["list", "Tabel"],
+                ["chart", "Ringkasan"],
+              ] as const
+            ).map(([icon, title]) => (
+              <button
+                key={title}
+                type="button"
+                aria-pressed={view === title}
+                onClick={() => setView(title)}
+              >
+                <Icon name={icon} />
+                {title}
+              </button>
             ))}
           </div>
         )}
+        {metrics &&
+          !action &&
+          (tab === 2 || (tab === 0 && view === "Ringkasan")) && (
+            <div className="metrics">
+              {metrics.map(([label, value, hint]) => (
+                <div key={label}>
+                  {label}
+                  <strong>{value ?? "—"}</strong>
+                  <small>{hint}</small>
+                </div>
+              ))}
+            </div>
+          )}
         <p role="status">{busy ? "Memproses…" : message}</p>
         {data && action && (
           <form
@@ -765,7 +811,7 @@ export default function Admin({
             </div>
           </form>
         )}
-        {data && !action && tab === 0 && (
+        {data && !action && tab === 0 && view !== "Ringkasan" && (
           <>
             <form
               className="filters"
@@ -776,6 +822,27 @@ export default function Admin({
                 reload((v) => v + 1);
               }}
             >
+              <button
+                type="button"
+                className="filter-reset"
+                aria-label="Hapus semua filter"
+                title="Hapus semua filter"
+                disabled={!filterCount && !draft}
+                onClick={() => {
+                  go(0);
+                  setDraft("");
+                  search("");
+                  refine({
+                    gap: "",
+                    brandFilter: "",
+                    locationFilter: "",
+                    state: "",
+                  });
+                }}
+              >
+                <Icon name="settings" /> Filter {filterCount}{" "}
+                {filterCount > 0 && "×"}
+              </button>
               <select
                 aria-label="Brand"
                 value={filters.brandFilter}
@@ -853,78 +920,188 @@ export default function Admin({
               </select>
               <input
                 name="q"
-                defaultValue={query}
+                value={draft}
+                onInput={(e) => setDraft(e.currentTarget.value)}
                 placeholder="Cari nama atau ID karyawan…"
                 aria-label="Nama atau kode"
               />
               <button>Cari</button>
             </form>
-            <div className="panel">
-              <h2>Daftar karyawan</h2>
-              {!data.staff.length ? (
-                <p>Belum ada karyawan yang cocok.</p>
-              ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        "Nama / ID",
-                        "Brand / CV",
-                        "Outlet",
-                        "Jabatan",
-                        "Status",
-                        "Tindakan",
-                      ].map((t) => (
-                        <th key={t}>{t}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.staff.slice(0, 50).map((s) => (
-                      <tr key={s.id}>
-                        <td>
-                          <b>{s.name}</b>
-                          <small>{s.code}</small>
-                          {!!s.gaps?.length && (
-                            <details>
-                              <summary>
-                                Perlu ditinjau ({s.gaps.length})
-                              </summary>
-                              {s.gaps.join(" · ")}
-                            </details>
-                          )}
-                        </td>
-                        <td>
-                          {name(data.brands, s.brand_id!)}
-                          <small>{name(data.companies, s.company_id)}</small>
-                        </td>
-                        <td>
-                          {s.outlet_name ?? name(data.locations, s.location_id)}
-                        </td>
-                        <td>{name(data.positions, s.position_id)}</td>
-                        <td>
-                          <span className={s.active ? "green" : "badge"}>
-                            {s.active ? "Aktif" : "Nonaktif"}
-                          </span>
-                        </td>
-                        <td>
-                          {s.active && (
-                            <>
-                              <button onClick={() => start("edit", s)}>
-                                Edit / mutasi
-                              </button>{" "}
-                              <button onClick={() => start("exit", s)}>
-                                Nonaktifkan
-                              </button>
-                            </>
-                          )}
-                        </td>
-                      </tr>
+            {view === "Papan" ? (
+              <>
+                {!staffPage.length ? (
+                  <p>Belum ada karyawan yang cocok.</p>
+                ) : (
+                  <div
+                    key={JSON.stringify([filters, query, page])}
+                    className="staff-board"
+                    aria-label="Karyawan di halaman ini"
+                    role="region"
+                  >
+                    {groups.map(([icon, title, rows]) => (
+                      <section
+                        key={title}
+                        className="staff-lane"
+                        data-empty={!rows.length}
+                      >
+                        <h3>
+                          <Icon name={icon} />
+                          {title} <span>{rows.length}</span>
+                        </h3>
+                        {!rows.length && <p>Tidak ada di halaman ini.</p>}
+                        {rows.map((s) => (
+                          <article className="staff-card" key={s.id}>
+                            <div className="person">
+                              <b>
+                                {s.name
+                                  .trim()
+                                  .split(/\s+/)
+                                  .slice(0, 2)
+                                  .map((n) => n[0])
+                                  .join("")
+                                  .toUpperCase()}
+                              </b>
+                              <div>
+                                <strong>{s.name}</strong>
+                                <small>{s.code}</small>
+                              </div>
+                            </div>
+                            <dl>
+                              {(
+                                [
+                                  [
+                                    "shop",
+                                    "Brand",
+                                    name(data.brands, s.brand_id!),
+                                  ],
+                                  [
+                                    "building",
+                                    "CV",
+                                    name(data.companies, s.company_id),
+                                  ],
+                                  [
+                                    "pin",
+                                    "Outlet",
+                                    s.outlet_name ??
+                                      name(data.locations, s.location_id),
+                                  ],
+                                  [
+                                    "recruit",
+                                    "Jabatan",
+                                    name(data.positions, s.position_id),
+                                  ],
+                                ] as const
+                              ).map(([symbol, label, value]) => (
+                                <div key={label}>
+                                  <dt>
+                                    <Icon name={symbol} />
+                                    {label}
+                                  </dt>
+                                  <dd>{value}</dd>
+                                </div>
+                              ))}
+                              <div className="chips">
+                                <dt className={s.active ? "green" : "badge"}>
+                                  {s.active ? "Aktif" : "Nonaktif"}
+                                </dt>
+                                {!!s.gaps?.length && (
+                                  <dd>
+                                    <details>
+                                      <summary>
+                                        {s.gaps.length} perlu ditinjau
+                                      </summary>
+                                      {s.gaps.join(" · ")}
+                                    </details>
+                                  </dd>
+                                )}
+                              </div>
+                            </dl>
+                            {s.active && (
+                              <div className="staff-actions">
+                                <button onClick={() => start("edit", s)}>
+                                  Edit / mutasi
+                                </button>
+                                <button onClick={() => start("exit", s)}>
+                                  Nonaktifkan
+                                </button>
+                              </div>
+                            )}
+                          </article>
+                        ))}
+                      </section>
                     ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="panel">
+                <h2>Daftar karyawan</h2>
+                {!data.staff.length ? (
+                  <p>Belum ada karyawan yang cocok.</p>
+                ) : (
+                  <table>
+                    <thead>
+                      <tr>
+                        {[
+                          "Nama / ID",
+                          "Brand / CV",
+                          "Outlet",
+                          "Jabatan",
+                          "Status",
+                          "Tindakan",
+                        ].map((t) => (
+                          <th key={t}>{t}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.staff.slice(0, 50).map((s) => (
+                        <tr key={s.id}>
+                          <td>
+                            <b>{s.name}</b>
+                            <small>{s.code}</small>
+                            {!!s.gaps?.length && (
+                              <details>
+                                <summary>
+                                  Perlu ditinjau ({s.gaps.length})
+                                </summary>
+                                {s.gaps.join(" · ")}
+                              </details>
+                            )}
+                          </td>
+                          <td>
+                            {name(data.brands, s.brand_id!)}
+                            <small>{name(data.companies, s.company_id)}</small>
+                          </td>
+                          <td>
+                            {s.outlet_name ??
+                              name(data.locations, s.location_id)}
+                          </td>
+                          <td>{name(data.positions, s.position_id)}</td>
+                          <td>
+                            <span className={s.active ? "green" : "badge"}>
+                              {s.active ? "Aktif" : "Nonaktif"}
+                            </span>
+                          </td>
+                          <td>
+                            {s.active && (
+                              <>
+                                <button onClick={() => start("edit", s)}>
+                                  Edit / mutasi
+                                </button>{" "}
+                                <button onClick={() => start("exit", s)}>
+                                  Nonaktifkan
+                                </button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )}
             {pager(page, go, data.staff.length > 50)}
           </>
         )}
