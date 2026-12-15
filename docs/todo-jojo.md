@@ -53,8 +53,10 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 
 **HR dan Owner.** Tahap ini mendahului perubahan riwayat dan laporan karyawan.
 
-- [ ] 1.1 · Catat atribut wajib, yang bisa diubah, batas akses dan dependensi untuk brand, perusahaan/CV, outlet, divisi, jabatan dan alasan keluar.
-- [ ] 1.2 · Lengkapi edit atribut keenam kategori. Uji data ganda, alasan perubahan, perubahan bersamaan dan penolakan lintas organisasi.
+**15 Desember 2026 · Codex** — [Panduan dan hasil audit](master-data.md) · [Implementasi dan bukti uji](https://github.com/itjojogrup/jojoworkspace/commit/14532ce3097605b0ced5afda7f509343db5d3176). 1.1–1.2 selesai pada aplikasi web dan uji lokal. Untuk 1.3, blokir referensi serta arsip dan pemulihan lulus simulasi. Verifikasi pembacaan seluruh riwayat lama pada salinan skema lengkap masih terbuka. HR meninjau 10 penempatan dan 8 anomali tanggal untuk 1.4–1.5. Owner perlu menetapkan alasan keluar. Rilis, uji native dan penerimaan pengguna belum diverifikasi.
+
+- [x] 1.1 · Catat atribut wajib, yang bisa diubah, batas akses dan dependensi untuk brand, perusahaan/CV, outlet, divisi, jabatan dan alasan keluar.
+- [x] 1.2 · Lengkapi edit atribut keenam kategori. Uji data ganda, alasan perubahan, perubahan bersamaan dan penolakan lintas organisasi.
 - [ ] 1.3 · Tampilkan dampak sebelum menonaktifkan data. Blokir referensi aktif yang belum dialihkan. Uji arsip, pemulihan dan pembacaan riwayat lama.
 - [ ] 1.4 · HR meninjau setiap karyawan aktif di outlet nonaktif. Rekam outlet yang benar atau keputusan lain beserta sumber dan tanggal berlaku.
 - [ ] 1.5 · HR memeriksa tanggal lahir terhadap tanggal masuk memakai sumber sah. Catat keputusan dan jalankan ulang pemeriksaan.
