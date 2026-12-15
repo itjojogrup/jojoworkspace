@@ -6,6 +6,8 @@ SELECT jsonb_build_object(
  'positions',coalesce((SELECT jsonb_agg(p ORDER BY name) FROM positions p),'[]'),
  'zones',coalesce((SELECT jsonb_agg(timezone_name ORDER BY timezone_name) FROM jojo_workspace_dev.workspace_timezones WHERE is_active=1),'[]'),
  'reasons',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY name) FROM reasons),'[]'),
+ 'closedCount',(SELECT count(*) FROM staff WHERE active AND 'Outlet nonaktif'=ANY(gaps)),
+ 'dateCount',(SELECT count(*) FROM staff WHERE active AND 'Cek tanggal lahir'=ANY(gaps)),
  'activeCount',(SELECT count(*) FROM staff WHERE active),
  'inactiveCount',(SELECT count(*) FROM staff WHERE NOT active),
  'stages',coalesce((SELECT jsonb_object_agg(stage,n) FROM (

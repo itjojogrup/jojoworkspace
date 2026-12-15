@@ -3,9 +3,10 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node test.mjs"
+    "test": "npm run build && node test.mjs && node master.test.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "esbuild": "^0.28.2",
     "preact": "^11.3.0"
   }

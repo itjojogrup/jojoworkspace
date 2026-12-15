@@ -25,7 +25,7 @@ brands AS (
 ), reasons AS (
  SELECT r.id,r.name FROM jojo_workspace_dev.exit_reasons r
  JOIN jojo_workspace_dev.hr_event e ON e.action='reason' AND e.entity_id=r.id
- JOIN auth ON auth.org=e.organization_id WHERE r.is_active=1 AND ($2::text::jsonb)->>'action'='read'
+ JOIN auth ON auth.org=e.organization_id WHERE r.is_active=1 AND ($2::text::jsonb)->>'action' IN ('read','master_rename')
 ), recruiting AS (
  SELECT auth.org FROM auth JOIN jojo_workspace_dev.module_setting m ON m.organization_id=auth.org
  WHERE m.module_code='recruitment' AND m.enabled FOR SHARE OF m

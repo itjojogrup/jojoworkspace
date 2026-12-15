@@ -11,6 +11,8 @@ type Item = {
   brand_id?: number;
   company_id?: number;
   has_logo?: boolean;
+  code?: string;
+  timezone_name?: string;
   division_id?: number;
 };
 type Hire = {
@@ -46,6 +48,8 @@ type Application = {
 };
 export type Data = {
   activeCount: number;
+  dateCount?: number;
+  closedCount?: number;
   inactiveCount: number;
   stages: Record<string, number>;
   brands: Item[];
@@ -117,6 +121,9 @@ export default function Admin({
   extended?: boolean;
   simulate?: (body: object) => Data | void;
 }) {
+  const [category, setCategory] = useState<Action>("brand");
+  const [lookup, setLookup] = useState("");
+  const [correct, setCorrect] = useState<Item | null>(null);
   const [view, setView] = useState("Papan");
   const [draft, setDraft] = useState("");
   const [hires, setHires] = useState<Hire[]>([]);
@@ -303,6 +310,56 @@ export default function Admin({
     : {};
   const name = (items: Item[], id: number) =>
     items.find((i) => i.id === id)?.name ?? "—";
+  function relation(i: Item) {
+    if (!data) return "";
+    if (category === "brand") return i.code;
+    if (category === "position") return name(data.divisions, i.division_id!);
+    if (category === "location")
+      return [
+        name(data.brands, i.brand_id!),
+        i.company_id ? name(data.companies, i.company_id) : "CV belum dipilih",
+        i.timezone_name,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    if (category === "company") return name(data.brands, i.brand_id!);
+    return "";
+  }
+  const matches = (master[category] ?? []).filter((i) =>
+    [i.name, relation(i)]
+      .join(" ")
+      .toLowerCase()
+      .includes(lookup.trim().toLowerCase()),
+  );
+  async function rename(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!correct || busy) return;
+    const fields = new FormData(e.currentTarget);
+    const updated = String(fields.get("name")).trim();
+    const reason = String(fields.get("reason")).trim();
+    if (!updated || !reason || updated === correct.name)
+      return notify("Masukkan nama baru dan alasan perubahan.");
+    wait(true);
+    try {
+      await request({
+        action: "master_rename",
+        id: String(correct.id),
+        entity: category,
+        original: correct.name,
+        name: updated,
+        reason,
+      });
+      setCorrect(null);
+      setLookup("");
+      notify("Nama diperbarui. Relasi tetap sama.");
+      reload((n) => n + 1);
+    } catch {
+      notify(
+        "Perubahan belum tersimpan. Periksa nama ganda, akses dan versi data. Segarkan sebelum mencoba lagi.",
+      );
+      wait(false);
+    }
+  }
   const pager = (n: number, change: (i: number) => void, more: boolean) =>
     (n > 0 || more) && (
       <div className="bar">
@@ -627,6 +684,19 @@ export default function Admin({
                 </label>
               </div>
             )}
+            {extended && action === "location" && (
+              <div key={brand}>
+                {select(
+                  "company",
+                  "Perusahaan / CV",
+                  data.companies.filter((c) => c.brand_id === brand),
+                )}
+                {!!brand &&
+                  !data.companies.some((c) => c.brand_id === brand) && (
+                    <p>Tambahkan CV untuk brand ini terlebih dahulu.</p>
+                  )}
+              </div>
+            )}
             {action === "location" && (
               <label>
                 Zona waktu
@@ -811,6 +881,45 @@ export default function Admin({
             </div>
           </form>
         )}
+        {data &&
+          !action &&
+          tab === 0 &&
+          data.closedCount != null &&
+          data.dateCount != null &&
+          data.closedCount + data.dateCount > 0 && (
+            <div className="review-links">
+              <strong>Periksa karyawan aktif</strong>
+              {(
+                [
+                  ["Outlet nonaktif", data.closedCount],
+                  ["Cek tanggal lahir", data.dateCount],
+                ] as const
+              ).map(([gap, count]) => (
+                <button
+                  key={gap}
+                  aria-pressed={
+                    filters.gap === gap &&
+                    filters.state === "true" &&
+                    view === "Tabel"
+                  }
+                  onClick={() => {
+                    setDraft("");
+                    search("");
+                    go(0);
+                    setView("Tabel");
+                    refine({
+                      brandFilter: "",
+                      locationFilter: "",
+                      gap,
+                      state: "true",
+                    });
+                  }}
+                >
+                  {gap} · {count}
+                </button>
+              ))}
+            </div>
+          )}
         {data && !action && tab === 0 && view !== "Ringkasan" && (
           <>
             <form
@@ -1107,35 +1216,115 @@ export default function Admin({
         )}
         {data && !action && tab === 1 && (
           <>
-            <p>
-              Mulai dari brand, perusahaan, dan outlet. Buat divisi sebelum
-              menambah jabatan.
-            </p>
-            <div className="master">
-              {Object.entries(master).map(([key, list]) => (
-                <div key={key}>
-                  <h3>
-                    {labels[key as Action]} · {list.length}
-                  </h3>
-                  <p>{list.map((i) => i.name).join(", ") || "Belum diisi"}</p>
-                  {documents &&
-                    owner &&
-                    key === "company" &&
-                    list
-                      .filter((i) => i.has_logo)
-                      .map((i) => (
-                        <p key={i.id}>
-                          <a href={"/document?kind=logo&id=" + i.id}>
-                            Unduh logo {i.name}
-                          </a>
-                        </p>
-                      ))}
-                  <button onClick={() => start(key as Action)}>
-                    Tambah {labels[key as Action].toLowerCase()}
+            {correct ? (
+              <form onSubmit={rename}>
+                <h2>Ubah nama · {labels[category]}</h2>
+                <p>Nama sebelumnya · {correct.name}</p>
+                <p>
+                  Perubahan berlaku untuk semua data yang memakai ID ini.
+                  Penempatan karyawan tetap sama.
+                </p>
+                <label>
+                  Nama baru
+                  <input
+                    name="name"
+                    required
+                    defaultValue={correct.name}
+                    maxLength={
+                      category === "brand" || category === "division"
+                        ? 100
+                        : category === "position"
+                          ? 120
+                          : 150
+                    }
+                  />
+                </label>
+                <label>
+                  Alasan perubahan
+                  <input name="reason" required maxLength={160} />
+                </label>
+                <div className="bar">
+                  <button className="save">Simpan perubahan</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCorrect(null);
+                      notify("");
+                    }}
+                  >
+                    Batal
                   </button>
                 </div>
-              ))}
-            </div>
+              </form>
+            ) : (
+              <>
+                <div
+                  className="view-tabs master-tabs"
+                  role="group"
+                  aria-label="Jenis data master"
+                >
+                  {Object.entries(master).map(([key, items]) => (
+                    <button
+                      key={key}
+                      aria-pressed={category === key}
+                      onClick={() => {
+                        setCategory(key as Action);
+                        setLookup("");
+                        notify("");
+                      }}
+                    >
+                      {labels[key as Action]} ({items.length})
+                    </button>
+                  ))}
+                </div>
+                <div className="master-tools">
+                  <input
+                    type="search"
+                    aria-label="Cari data master"
+                    placeholder="Cari nama atau relasi…"
+                    value={lookup}
+                    onInput={(e) => setLookup(e.currentTarget.value)}
+                  />
+                  <button className="save" onClick={() => start(category)}>
+                    Tambah {labels[category].toLowerCase()}
+                  </button>
+                </div>
+                {matches.length === 0 && (
+                  <p>
+                    {lookup
+                      ? "Tidak ada hasil yang cocok."
+                      : "Belum ada data aktif."}
+                  </p>
+                )}
+                {matches.map((i) => (
+                  <div key={i.id} className="master-row">
+                    <div>
+                      <strong>{i.name}</strong>
+                      <small>{relation(i)}</small>
+                    </div>
+                    {documents &&
+                      owner &&
+                      category === "company" &&
+                      i.has_logo && (
+                        <a href={"/document?kind=logo&id=" + i.id}>
+                          Unduh logo
+                        </a>
+                      )}
+                    {extended && (
+                      <button
+                        onClick={() => {
+                          setCorrect(i);
+                          notify("");
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        Ubah nama
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </>
+            )}
           </>
         )}
         {data &&
