@@ -264,6 +264,21 @@ export default {
           return api(null, 400);
         const doc = await call(env, hash, { action: "document", id, kind });
         if (!doc?.path) return api(null, 404);
+        if (
+          kind === "ktp" &&
+          /^https:\/\/drive\.google\.com\/open\?id=[A-Za-z0-9_-]{33}$/.test(
+            doc.path,
+          )
+        ) {
+          return new Response(null, {
+            status: 302,
+            headers: {
+              location: doc.path,
+              "cache-control": "private, no-store",
+              "referrer-policy": "no-referrer",
+            },
+          });
+        }
         const result = await storage(env, "GET", doc.path);
         return new Response(result.body, {
           headers: {

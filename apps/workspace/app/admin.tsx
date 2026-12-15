@@ -492,6 +492,21 @@ export default function Admin({
                 </select>
               </label>
             )}
+            {owner &&
+              staff &&
+              action === "edit" &&
+              profile.ktp_drive === true && (
+                <div className="wide">
+                  <a
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={"/document?kind=ktp&id=" + staff.id}
+                  >
+                    Buka KTP di Google Drive
+                  </a>
+                  <small> Akses mengikuti izin file dari HR.</small>
+                </div>
+              )}
             {documents && owner && action === "company" && (
               <label>
                 Logo kop surat · JPG atau PNG, maks. 5 MB

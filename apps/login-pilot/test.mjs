@@ -197,3 +197,10 @@ assert.equal(
 );
 assert.equal((await get("/document?kind=cv&id=1")).status, 404);
 console.log("Private document upload, retrieval and rejection checks passed");
+docPath = "https://drive.google.com/open?id=" + "x".repeat(33);
+const drive = await get("/document?kind=ktp&id=1", cookie);
+assert.equal(drive.status, 302);
+assert.equal(drive.headers.get("location"), docPath);
+assert.equal(drive.headers.get("referrer-policy"), "no-referrer");
+docPath += "&next=https://example.invalid";
+assert.notEqual((await get("/document?kind=ktp&id=1", cookie)).status, 302);

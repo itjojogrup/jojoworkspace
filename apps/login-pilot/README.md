@@ -47,3 +47,12 @@ The gateway accepts only signed requests within 60 seconds under workspace/v1.
 The application validates file signatures and downloads as attachments.
 There is no malware scanner. Replaced objects are retained pending a retention
 policy. Reconcile unreferenced objects after uncertain network outcomes.
+
+Owner-only Drive references from HR are independent of R2 uploads. The document
+route checks session, organization, HR and Owner access before redirecting to
+the exact supported Google Drive URL. No Drive permissions are changed.
+Preserve EMPLOYEE_KEY_V2 for bank numbers imported from HR. The v2 format
+uses hex IV and ciphertext with the AES-GCM tag appended, separated by dots.
+The 32-byte AES key is HMAC-SHA256 of employee/aes/v2 keyed with the UTF-8
+secret, with bank_account as additional authenticated data. Existing v1
+values and legacy ciphertext are unchanged.
