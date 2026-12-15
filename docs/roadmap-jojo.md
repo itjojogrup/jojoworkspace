@@ -70,6 +70,22 @@ Di `jojo_recruitment_dev.recruiters`, nilai yang diizinkan adalah `ADMIN` dan `R
 
 **Aturan penerimaan.** Setiap permintaan harus cocok dengan organisasi, modul aktif, tindakan dan cakupan dari penugasan yang sama. Tolak bila tidak ada izin yang cocok. Satu akun boleh merangkap HR dan Recruiter. Uji agar izin dari satu peran tidak meluas ke cakupan peran lain dan larangan menyetujui transaksi sendiri tetap berlaku.
 
+<a id="dokumen-jojo"></a>
+
+## Tahap 3 · Penyimpanan hemat dan cetak ulang surat (P0)
+
+**Target desain.** KTP dan CV sudah mendukung tautan eksternal serta unggahan terenkripsi. Penomoran, penyimpanan data final, pencegahan duplikasi dan penghapusan sesuai retensi perlu diuji melalui [checklist dokumen](todo-jojo.md#dokumen-jojo).
+
+| Jenis | Yang disimpan | Saat pengguna membuka atau mengganti |
+|---|---|---|
+| Foto profil, KTP dan CV | Referensi privat di Neon. Berkas baru terenkripsi di R2 akun Rizky. Tautan Drive lama tetap dibatasi. | Cek izin. Gunakan versi aktif. Unggahan berbeda mendapat kunci baru tanpa menimpa berkas lama. |
+| Template, logo dan kop perusahaan | Satu aset per versi dengan identitas tetap. | Pakai kembali versi yang tercatat saat surat diterbitkan. |
+| Surat biasa, termasuk surat keterangan dan SP | Nomor, data final, persetujuan dan versi template di Neon. | Buat PDF saat pratinjau, unduh atau cetak. Cetak ulang memakai data penerbitan dan nomor yang sama. |
+| Kontrak atau surat bertanda tangan, termasuk hasil pindai | Simpan berkas final asli terenkripsi, referensi dan bukti integritas. | Unduh berkas asli setelah otorisasi. Pertahankan riwayat revisi. |
+| Slip gaji dan laporan | Data periode terkunci untuk slip. Catat parameter dan waktu acuan laporan. | Buat PDF atau Excel sesuai permintaan dan izin. Hindari salinan ekspor permanen. |
+
+**Kriteria lulus.** Cetak ulang setelah mutasi dan perubahan kop menghasilkan isi surat yang sama. Pengulangan unggah identik dalam cakupan yang sama tidak menambah objek. Berkas asli tetap bisa dipulihkan. Pantau pemakaian seluruh akun R2 terhadap [kuota Standard](https://developers.cloudflare.com/r2/pricing/) dan anggaran yang disetujui. Biaya aktual bergantung pada penyimpanan serta operasi baca dan tulis.
+
 ## Aturan setiap rilis
 - Gunakan tabel domain untuk transaksi khusus. Petakan pengajuan lama di work_item sebelum beralih agar riwayat tidak hilang.
 - Uji dengan data sintetis, verifikasi versi database, jalankan pemeriksaan izin, lalu cek deployment dan fungsi utama.

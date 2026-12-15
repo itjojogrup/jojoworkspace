@@ -97,6 +97,21 @@ Gunakan [rancangan peran dan cakupan](roadmap-jojo.md#akses-jojo). Owner dan HR 
 - [ ] 3.7 · Proses keluar, alasan, kelayakan bekerja kembali, penghentian akses dan serah terima. Pastikan riwayat tetap terbaca.
 - [ ] 3.8 · Buat pusat pemantauan kontrak mendekati akhir, masa percobaan, dokumen kurang, verifikasi tertunda dan outlet nonaktif. Sediakan tautan ke riwayat penempatan, jabatan, SP dan perubahan gaji sesuai izin.
 
+<a id="dokumen-jojo"></a>
+
+### Berkas asli dan surat sesuai permintaan
+
+Ikuti [kebijakan dokumen](roadmap-jojo.md#dokumen-jojo). HR menetapkan jenis arsip dan jadwal retensi bersama penanggung jawab privasi. Tim teknis menguji dengan berkas sintetis dan menghubungkan hasil ke 0.7–0.12.
+
+- [ ] 3.9 · Kompres foto yang diizinkan sebelum enkripsi. Periksa orientasi dan keterbacaan. Pertahankan berkas asli jika wajib diarsipkan atau sudah ditandatangani.
+- [ ] 3.10 · Deteksi unggahan identik memakai sidik berkas berkunci sebelum enkripsi. Batasi pencocokan per organisasi, pemilik dan jenis dokumen. Uji unggahan serentak tanpa membuka keberadaan berkas pihak lain.
+- [ ] 3.11 · Beri objek berbeda kunci unik dan cegah penimpaan. Pindahkan referensi aktif di Neon hanya setelah unggahan berhasil. Uji kegagalan penulisan dan pemulihan versi sebelumnya.
+- [ ] 3.12 · Inventarisasi objek yatim dan versi lama. Jalankan simulasi pembersihan. Hapus hanya setelah retensi berakhir, persetujuan tercatat dan pemeriksaan memastikan tidak ada referensi atau kewajiban audit. Jangan menghapus sumber Drive eksternal.
+- [ ] 3.13 · Rancang migrasi agar `letters.file_path` boleh kosong untuk surat yang dapat dibuat ulang. Validasi keberadaan data final atau referensi arsip sesuai jenis dan status. Uji surat lama serta pemulihan skema.
+- [ ] 3.14 · Saat penerbitan, tetapkan satu nomor per perusahaan dan tahun melalui `letter_sequences`. Kunci data final di `letters.metadata` termasuk tanggal, identitas, jabatan, brand, CV, isi, penandatangan, persetujuan dan versi template, logo serta kop. Uji penerbitan ganda.
+- [ ] 3.15 · Buat pratinjau, cetak dan unduh PDF di browser dari data yang diotorisasi server. Draf tidak memakai nomor final. Cetak ulang surat terbit setelah perubahan profil dan template harus mempertahankan isi, nomor, tanggal dan kop tanpa objek PDF baru di R2.
+- [ ] 3.16 · Arsipkan berkas final bertanda tangan beserta bukti integritas. Uji bahwa hasil unduhan sama dengan aslinya. Catat pembatalan atau penerbitan pengganti tanpa mengubah dokumen sebelumnya.
+
 ## 4. JOJO Career dan rekrutmen internal
 
 **Perekrut dan HR.** Memerlukan master penempatan dan izin perekrut.
@@ -129,6 +144,8 @@ Gunakan [rancangan peran dan cakupan](roadmap-jojo.md#akses-jojo). Owner dan HR 
 - [ ] 6.4 · Uji simulasi satu periode terhadap contoh yang disetujui keuangan. Jelaskan seluruh selisih sebelum penguncian.
 - [ ] 6.5 · Terapkan persetujuan terpisah, penguncian, koreksi terkontrol dan audit perubahan periode.
 - [ ] 6.6 · Terbitkan slip privat dan rekap terbatas. Uji akses ke slip sendiri serta penolakan akses ke slip orang lain.
+
+- [ ] 6.7 · Buat slip PDF saat diminta dari periode payroll terkunci dan versi template yang sesuai. Uji cetak ulang setelah perubahan gaji dan pastikan tidak ada salinan PDF permanen di R2.
 
 ## 7. Target, laporan harian dan kinerja
 
@@ -170,6 +187,9 @@ Gunakan [rancangan peran dan cakupan](roadmap-jojo.md#akses-jojo). Owner dan HR 
 - [ ] 10.1 · Lengkapi dashboard per peran dan widget HR yang dapat disusun ulang. Simpan preferensi dan sembunyikan modul nonaktif.
 - [ ] 10.2 · Cocokkan laporan HR, rekrutmen, kehadiran, payroll dan operasional dengan sumber per periode. Uji ekspor dan penyamaran kolom privat.
 - [ ] 10.11 · Tampilkan jumlah karyawan, biaya tenaga kerja, tingkat keluar, keterlambatan, produktivitas, capaian target, efektivitas rekrutmen dan pelatihan serta persetujuan tertunda untuk Owner. Dokumentasikan rumus, periode, cakupan brand dan outlet. Cocokkan setiap indikator dengan data sumber.
+
+- [ ] 10.12 · Buat ekspor laporan PDF dan Excel saat diminta. Uji filter periode, pembatasan kolom dan otorisasi server. Pastikan ekspor berulang tidak menambah objek permanen.
+- [ ] 10.13 · Pantau GB-bulan, operasi kelas A dan B serta pemakaian bersama di akun R2 Rizky. Tetapkan ambang peringatan sebelum kuota gratis habis dan uji notifikasi ke administrator.
 
 <a id="tahap-11"></a>
 
