@@ -12,7 +12,7 @@ export default {
       sig = req.headers.get("x-signature");
     if (
       !env.DOC_SECRET ||
-      !/^\/workspace\/v1\/(ktp|cv|logo)\/[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(
+      !/^\/workspace\/v2\/(ktp|cv|logo)\/[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(
         path,
       ) ||
       !["GET", "PUT", "DELETE"].includes(req.method) ||
@@ -40,12 +40,12 @@ export default {
       return deny();
     const name = path.slice(1);
     if (req.method === "PUT") {
-      if (!(Number(req.headers.get("content-length")) <= 5242880))
+      if (!(Number(req.headers.get("content-length")) <= 5242908))
         return deny();
       const bytes = await req.arrayBuffer();
       if (
-        !bytes.byteLength ||
-        bytes.byteLength > 5242880 ||
+        bytes.byteLength <= 28 ||
+        bytes.byteLength > 5242908 ||
         hex(await crypto.subtle.digest("SHA-256", bytes)) !== expected
       )
         return deny();

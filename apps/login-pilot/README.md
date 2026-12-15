@@ -40,17 +40,23 @@ stage, verified pending transfer and no blocking approval. The employee,
 link and transfer state change commit together. Do not write an external ID
 to employees.application_id. That foreign key belongs to local applications.
 
-Document controls remain hidden until DOC_SECRET is configured. The optional
-storage.mjs Worker requires a private DOCS R2 binding and a shared random
-DOC_SECRET. Set the application secret last. Use a 5 MiB limit per document.
-The gateway accepts only signed requests within 60 seconds under workspace/v1.
-The application validates file signatures and downloads as attachments.
-There is no malware scanner. Replaced objects are retained pending a retention
-policy. Reconcile unreferenced objects after uncertain network outcomes.
+Owners can choose an HTTPS file link or a private upload for each KTP and CV.
+Only a validated link or object key is persisted in employees. An empty field
+keeps the previous reference. The document route rechecks session, organization,
+HR module and owner privileges on every request. External services still
+control their own sharing permissions. No external file is fetched by the Worker.
 
-Owner-only Drive references from HR are independent of R2 uploads. The document
-route checks session, organization, HR and Owner access before redirecting to
-the exact supported Google Drive URL. No Drive permissions are changed.
+The application holds DOC_KEY_V1 (32 random bytes in hex). Keep it available
+for existing encrypted files. The app encrypts with AES-256-GCM before sending
+to storage, using the object path as authenticated data and a fresh 12-byte
+IV prefixed to the ciphertext and tag. Only the application decrypts.
+The R2 account runs storage.mjs with a private DOCS bucket and a shared
+DOC_SECRET for HMAC authentication. The gateway accepts signed requests within
+60 seconds under workspace/v2. Keep the bucket private. Uploads are limited
+to 5 MiB per document. File signatures are checked but no malware scanner is
+present. Replaced objects are retained pending a retention policy. Reconcile
+unreferenced objects after uncertain network outcomes.
+
 Preserve EMPLOYEE_KEY_V2 for bank numbers imported from HR. The v2 format
 uses hex IV and ciphertext with the AES-GCM tag appended, separated by dots.
 The 32-byte AES key is HMAC-SHA256 of employee/aes/v2 keyed with the UTF-8

@@ -198,7 +198,8 @@ export default {
           if (!hash) return api(null, 401);
           if (!type.startsWith("application/json")) return api(null, 415);
           const body = await req.json().catch(() => null);
-          if (!valid(body) || !cleanPaths(body)) return api(null, 400);
+          if (!valid(body) || !cleanPaths(body) || !links(body))
+            return api(null, 400);
           if (
             ["edit", "create"].includes(body.action) &&
             !(await protectEmployee(body, env))
@@ -264,23 +265,27 @@ export default {
           return api(null, 400);
         const doc = await call(env, hash, { action: "document", id, kind });
         if (!doc?.path) return api(null, 404);
-        if (
-          kind === "ktp" &&
-          /^https:\/\/drive\.google\.com\/open\?id=[A-Za-z0-9_-]{33}$/.test(
-            doc.path,
-          )
-        ) {
+        const link = kind !== "logo" && externalLink(doc.path);
+        if (link) {
           return new Response(null, {
             status: 302,
             headers: {
-              location: doc.path,
+              location: link,
               "cache-control": "private, no-store",
               "referrer-policy": "no-referrer",
             },
           });
         }
+        if (!doc.path.startsWith("workspace/v2/" + kind + "/"))
+          return api(null, 404);
         const result = await storage(env, "GET", doc.path);
-        return new Response(result.body, {
+        const bytes = await cryptDoc(
+          env,
+          doc.path,
+          await result.arrayBuffer(),
+          "decrypt",
+        );
+        return new Response(bytes, {
           headers: {
             "cache-control": "private, no-store",
             "content-type": "application/octet-stream",
@@ -312,7 +317,7 @@ export default {
         : null;
       if (!profile) return login("", rec, path === "/activate");
       return page(
-        `<div id="preview" data-profile="${esc(JSON.stringify({ ...profile, documents: !!env.DOC_SECRET }))}"></div><script src="/app.js"></script>`,
+        `<div id="preview" data-profile="${esc(JSON.stringify({ ...profile, documents: !!env.DOC_SECRET && !!env.DOC_KEY_V1 }))}"></div><script src="/app.js"></script>`,
       );
     } catch (e) {
       if (path === "/api/admin" || path === "/health")
@@ -381,7 +386,7 @@ async function protectEmployee(body, env) {
 async function storage(env, method, path, bytes) {
   if (
     !env.DOC_SECRET ||
-    !/^workspace\/v1\/(ktp|cv|logo)\/[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(path)
+    !/^workspace\/v2\/(ktp|cv|logo)\/[a-f0-9-]{36}\.(pdf|png|jpg)$/.test(path)
   )
     throw Error("offline");
   const ts = String(Date.now()),
@@ -408,11 +413,14 @@ async function documents(req, env, hash) {
   if (session?.role !== "owner" || !session.active.includes("hr"))
     return api(null, 403);
   const data = await req.formData(),
-    body = JSON.parse(data.get("payload"));
+    body = await Promise.resolve()
+      .then(() => JSON.parse(data.get("payload")))
+      .catch(() => null);
   if (
     !valid(body) ||
     !["create", "edit", "company"].includes(body.action) ||
-    !cleanPaths(body)
+    !cleanPaths(body) ||
+    !links(body)
   )
     return api(null, 400);
   if (body.action !== "company" && !(await protectEmployee(body, env)))
@@ -426,7 +434,7 @@ async function documents(req, env, hash) {
       ]) {
     const file = data.get(key);
     if (!file) continue;
-    if (!file.size || file.size > 5242880) return api(null, 400);
+    if (body[field] || !file.size || file.size > 5242880) return api(null, 400);
     const bytes = await file.arrayBuffer(),
       magic = hex(bytes.slice(0, 8));
     const ext = magic.startsWith("ffd8ff")
@@ -438,8 +446,11 @@ async function documents(req, env, hash) {
           : null;
     if (!ext || (key === "cv" ? ext !== "pdf" : ext === "pdf"))
       return api(null, 400);
-    body[field] = "workspace/v1/" + key + "/" + crypto.randomUUID() + "." + ext;
-    uploads.push([body[field], bytes]);
+    body[field] = "workspace/v2/" + key + "/" + crypto.randomUUID() + "." + ext;
+    uploads.push([
+      body[field],
+      await cryptDoc(env, body[field], bytes, "encrypt"),
+    ]);
   }
   if (!uploads.length) return api(null, 400);
   let sent = false;
@@ -462,4 +473,83 @@ function cleanPaths(body) {
   return !["ktp_photo_path", "cv_file_path", "letterhead_logo_path"].some((k) =>
     Object.hasOwn(body, k),
   );
+}
+
+function externalLink(value) {
+  if (typeof value !== "string" || value.length > 255 || /[\s\\]/.test(value))
+    return null;
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.href.length > 255
+    )
+      return null;
+    if (url.hostname === "drive.google.com") {
+      if (
+        !/^\/(open|file\/d\/[\w-]+(?:\/view|\/preview)?\/?)$/.test(url.pathname)
+      )
+        return null;
+      if (
+        url.pathname === "/open" &&
+        !/^[\w-]{10,}$/.test(url.searchParams.get("id") || "")
+      )
+        return null;
+      for (const key of url.searchParams.keys())
+        if (!["id", "usp", "resourcekey", "authuser", "sharing"].includes(key))
+          return null;
+    } else if (
+      ![
+        "1drv.ms",
+        "onedrive.live.com",
+        "www.dropbox.com",
+        "dropbox.com",
+      ].includes(url.hostname) &&
+      !url.hostname.endsWith(".sharepoint.com")
+    )
+      return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+function links(body) {
+  for (const [kind, field] of [
+    ["ktp", "ktp_photo_path"],
+    ["cv", "cv_file_path"],
+  ]) {
+    const raw = body[kind + "_url"]?.trim();
+    delete body[kind + "_url"];
+    if (!raw) continue;
+    if (!["create", "edit"].includes(body.action)) return false;
+    const link = externalLink(raw);
+    if (!link) return false;
+    body[field] = link;
+  }
+  return true;
+}
+async function cryptDoc(env, path, bytes, mode) {
+  if (!/^[0-9a-f]{64}$/.test(env.DOC_KEY_V1 || "")) throw Error("offline");
+  const key = await crypto.subtle.importKey(
+    "raw",
+    Uint8Array.from(env.DOC_KEY_V1.match(/../g), (h) => parseInt(h, 16)),
+    "AES-GCM",
+    false,
+    [mode],
+  );
+  const iv =
+    mode === "encrypt"
+      ? crypto.getRandomValues(new Uint8Array(12))
+      : new Uint8Array(bytes, 0, 12);
+  const params = { name: "AES-GCM", iv, additionalData: enc.encode(path) };
+  if (mode === "decrypt")
+    return crypto.subtle.decrypt(params, key, bytes.slice(12));
+  const cipher = await crypto.subtle.encrypt(params, key, bytes);
+  const packet = new Uint8Array(12 + cipher.byteLength);
+  packet.set(iv);
+  packet.set(new Uint8Array(cipher), 12);
+  return packet.buffer;
 }

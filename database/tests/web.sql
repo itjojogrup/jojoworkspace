@@ -24,14 +24,14 @@ BEGIN
  SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','company','brand',b,'name','QA Alternate')::text)::jsonb INTO v;
  IF EXISTS(SELECT FROM jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','company',v->>'id'))::text)) THEN RAISE EXCEPTION 'outlet company mismatch'; END IF;
  IF EXISTS(SELECT FROM jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','birth_date','2026-01-01'))::text)) THEN RAISE EXCEPTION 'invalid birth'; END IF;
- SELECT jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','email',mail,'birth_date','2000-01-01','address_ktp','Test','children_count','0','marital_status','SINGLE','nik_encrypted','v1.test','bank_account_encrypted','v1.test','cv_file_path','workspace/v1/cv/test.pdf'))::text)::jsonb INTO v;
+ SELECT jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','email',mail,'birth_date','2000-01-01','address_ktp','Test','children_count','0','marital_status','SINGLE','nik_encrypted','v1.test','bank_account_encrypted','v1.test','ktp_photo_path','https://drive.google.com/open?id=abcdefghijklmnopqrstuvwxy01234567','cv_file_path','workspace/v2/cv/test.pdf'))::text)::jsonb INTO v;
  emp:=v->>'id';
  IF emp IS NULL THEN RAISE EXCEPTION 'employee creation'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"read","gap":"Telepon"}')::jsonb INTO v;
  IF jsonb_array_length(v->'staff') IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'missing phone'; END IF;
  IF NOT EXISTS(SELECT FROM jojo_workspace_dev.companies WHERE id=comp::int AND address='QA Street' AND nib='123') OR NOT EXISTS(SELECT FROM jojo_workspace_dev.locations WHERE id=loc::int AND city='QA City') THEN RAISE EXCEPTION 'master fields'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','document','kind','cv','id',emp)::text)::jsonb INTO v;
- IF v->>'path' IS DISTINCT FROM 'workspace/v1/cv/test.pdf' THEN RAISE EXCEPTION 'document'; END IF;
+ IF v->>'path' IS DISTINCT FROM 'workspace/v2/cv/test.pdf' THEN RAISE EXCEPTION 'document'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','document','kind','logo','id',comp)::text)::jsonb INTO v;
  IF v->>'path' IS DISTINCT FROM 'workspace/v1/logo/test.png' THEN RAISE EXCEPTION 'company logo'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"reason","name":"QA Exit","severity":"YELLOW","rehirable":"0"}')::jsonb INTO v;
@@ -40,7 +40,7 @@ BEGIN
  IF (v->'staff'->0) ?| ARRAY['email','nik_encrypted','address_ktp'] THEN RAISE EXCEPTION 'list leak'; END IF;
  formdata:=formdata||jsonb_build_object('id',emp,'revision',v->'staff'->0->>'revision');
  SELECT jojo_workspace_dev.web_call(key1,(formdata||'{"action":"employee_profile"}'::jsonb)::text)::jsonb INTO v;
- IF v->>'email' IS DISTINCT FROM mail OR v->>'nik_saved' IS DISTINCT FROM 'true' OR v ? 'nik_encrypted' THEN RAISE EXCEPTION 'profile'; END IF;
+ IF v->>'email' IS DISTINCT FROM mail OR v->>'nik_saved' IS DISTINCT FROM 'true' OR v ? 'nik_encrypted' OR v ? 'ktp_photo_path' OR v->>'ktp_source' IS DISTINCT FROM 'external' OR v->>'cv_source' IS DISTINCT FROM 'r2' THEN RAISE EXCEPTION 'profile'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,(formdata||'{"action":"edit","phone":"080000","reason":"QA"}'::jsonb)::text)::jsonb INTO v;
  IF v IS NULL OR NOT EXISTS(SELECT FROM jojo_workspace_dev.employees WHERE id=emp::int AND phone='080000' AND nik_encrypted='v1.test' AND children_count=0) THEN RAISE EXCEPTION 'edit'; END IF;
  INSERT INTO jojo_recruitment_dev.recruiters(email,password_hash,active) VALUES(mail,'disabled',1) RETURNING id INTO rid;

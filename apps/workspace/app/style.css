@@ -975,3 +975,44 @@ td button:not([role="switch"]),
 .hr .employee-form .wide {
   grid-column: 1/-1;
 }
+.doc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+}
+.doc-field {
+  padding: 16px;
+  border-radius: 12px;
+  background: #f7f9fc;
+  min-width: 0;
+}
+.doc-field h3,
+.doc-area h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.doc-field p,
+.doc-area p {
+  color: #52627a;
+  font-size: 13px;
+  margin: 8px 0 14px;
+}
+.doc-field a {
+  font-weight: 650;
+  color: #253e9f;
+}
+.doc-field small {
+  display: block;
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+.hr .doc-field label {
+  display: block;
+  margin-top: 12px;
+}
+.hr .doc-field input,
+.hr .doc-field select {
+  background: white;
+  box-sizing: border-box;
+  max-width: 100%;
+}

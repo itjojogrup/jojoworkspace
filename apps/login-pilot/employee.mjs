@@ -30,7 +30,9 @@ const pairs = (keys) => keys.map((k) => "'" + k + "',e." + k).join(",");
 export const profile = `
  SELECT (jsonb_build_object(${pairs(basic)}) ||
  CASE WHEN ${owner} THEN jsonb_build_object(${pairs(personal)},
- 'ktp_drive',coalesce(e.ktp_photo_path ~ '^https://drive[.]google[.]com/open[?]id=[A-Za-z0-9_-]{33}$',false),'ktp_saved',coalesce(e.ktp_photo_path LIKE 'workspace/v1/ktp/%',false),'cv_saved',e.cv_file_path IS NOT NULL,'nik_saved', e.nik_encrypted IS NOT NULL, 'npwp_saved', e.npwp_encrypted IS NOT NULL,
+ 'ktp_source',CASE WHEN e.ktp_photo_path LIKE 'https://%' THEN 'external' WHEN e.ktp_photo_path LIKE 'workspace/v2/ktp/%' THEN 'r2' WHEN e.ktp_photo_path IS NOT NULL THEN 'legacy' END,
+ 'cv_source',CASE WHEN e.cv_file_path LIKE 'https://%' THEN 'external' WHEN e.cv_file_path LIKE 'workspace/v2/cv/%' THEN 'r2' WHEN e.cv_file_path IS NOT NULL THEN 'legacy' END,
+ 'nik_saved', e.nik_encrypted IS NOT NULL, 'npwp_saved', e.npwp_encrypted IS NOT NULL,
  'account_saved', e.bank_account_encrypted IS NOT NULL) ELSE '{}'::jsonb END)::text
  FROM staff s JOIN jojo_workspace_dev.employees e ON e.id=s.id CROSS JOIN input
  WHERE s.active AND s.id=(d->>'id')::int AND s.revision=d->>'revision'`;

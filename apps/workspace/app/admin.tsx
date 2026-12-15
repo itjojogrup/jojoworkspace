@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, FormEvent } from "react";
 
+import DocumentField from "./document-field";
 import { EmployeeFields, type Profile } from "./employee-fields";
 
 type Item = {
@@ -170,7 +171,7 @@ export default function Admin({
               ? "Kode karyawan atau NIK sudah digunakan."
               : "Kode sudah digunakan."
             : res.status === 400
-              ? "Periksa isian, tanggal, dan format berkas."
+              ? "Periksa isian, tanggal, tautan HTTPS, dan format berkas."
               : "Layanan tidak tersedia. Muat ulang untuk memastikan status penyimpanan.",
       );
     return res.json();
@@ -492,58 +493,36 @@ export default function Admin({
                 </select>
               </label>
             )}
-            {owner &&
-              staff &&
-              action === "edit" &&
-              profile.ktp_drive === true && (
-                <div className="wide">
-                  <a
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    href={"/document?kind=ktp&id=" + staff.id}
-                  >
-                    Buka KTP di Google Drive
-                  </a>
-                  <small> Akses mengikuti izin file dari HR.</small>
-                </div>
-              )}
             {documents && owner && action === "company" && (
               <label>
                 Logo kop surat · JPG atau PNG, maks. 5 MB
                 <input name="logo" type="file" accept="image/png,image/jpeg" />
               </label>
             )}
-            {documents &&
-              owner &&
+            {owner &&
+              extended &&
               (action === "create" || action === "edit") && (
-                <details
+                <div
+                  className="wide doc-area"
                   key={hire?.candidate ?? "manual-docs"}
-                  className="wide"
                 >
-                  <summary>Dokumen karyawan</summary>
+                  <h3>Dokumen karyawan</h3>
                   <p>
-                    Maksimal 5 MB per berkas. Kosongkan jika tidak ada
-                    perubahan.
+                    Pilih sumber untuk tiap dokumen. Biarkan kosong jika tidak
+                    ada perubahan.
                   </p>
-                  <label>
-                    Foto KTP · JPG atau PNG
-                    <input
-                      type="file"
-                      name="ktp"
-                      accept="image/jpeg,image/png"
-                    />
-                  </label>
-                  {staff && profile.ktp_saved && (
-                    <a href={"/document?kind=ktp&id=" + staff.id}>Unduh KTP</a>
-                  )}
-                  <label>
-                    CV · PDF
-                    <input type="file" name="cv" accept="application/pdf" />
-                  </label>
-                  {staff && profile.cv_saved && (
-                    <a href={"/document?kind=cv&id=" + staff.id}>Unduh CV</a>
-                  )}
-                </details>
+                  <div className="doc-grid">
+                    {(["ktp", "cv"] as const).map((kind) => (
+                      <DocumentField
+                        key={kind}
+                        kind={kind}
+                        employee={staff?.id}
+                        source={profile[kind + "_source"]}
+                        enabled={documents}
+                      />
+                    ))}
+                  </div>
+                </div>
               )}
             {action === "brand" && (
               <label>

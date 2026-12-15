@@ -138,6 +138,7 @@ console.log(
 
 const { default: storage } = await import("./storage.mjs");
 const objects = new Map();
+env.DOC_KEY_V1 = "ab".repeat(32);
 env.DOC_SECRET = crypto.randomUUID();
 const bridge = {
   DOC_SECRET: env.DOC_SECRET,
@@ -187,6 +188,15 @@ const upload = async (content) => {
 assert.equal((await upload("invalid")).status, 400);
 assert.equal((await upload(sample)).status, 200);
 assert.equal(objects.size, 1);
+assert.match(docPath, /^workspace\/v2\/cv\//);
+const packet = objects.get(docPath);
+assert.equal(packet.byteLength, sample.length + 28);
+assert(!Buffer.from(packet).includes(sample));
+const broken = packet.slice(0);
+new Uint8Array(broken)[17] ^= 1;
+objects.set(docPath, broken);
+assert.notEqual((await get("/document?kind=cv&id=1", cookie)).status, 200);
+objects.set(docPath, packet);
 assert.equal(
   await (await get("/document?kind=cv&id=1", cookie)).text(),
   sample,
@@ -204,3 +214,26 @@ assert.equal(drive.headers.get("location"), docPath);
 assert.equal(drive.headers.get("referrer-policy"), "no-referrer");
 docPath += "&next=https://example.invalid";
 assert.notEqual((await get("/document?kind=ktp&id=1", cookie)).status, 302);
+
+const external =
+  "https://drive.google.com/file/d/abcdefghijk0123456789/view?usp=sharing";
+assert.equal(
+  (await post("/api/admin", { ...emp, cv_url: external }, cookie)).status,
+  200,
+);
+assert.equal(docPath, external);
+assert.equal(
+  (await get("/document?kind=cv&id=1", cookie)).headers.get("location"),
+  external,
+);
+for (const bad of [
+  "javascript:alert(1)",
+  "https://drive.google.com.invalid/open",
+  "http://1drv.ms/x",
+  "https://a@drive.google.com/open?id=123456789012",
+])
+  assert.equal(
+    (await post("/api/admin", { ...emp, cv_url: bad }, cookie)).status,
+    400,
+  );
+console.log("Encrypted file, tamper detection and external link checks passed");
