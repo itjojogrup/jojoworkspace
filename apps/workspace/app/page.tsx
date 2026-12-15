@@ -159,11 +159,11 @@ export default function Page() {
 
   const admin = session && ["owner", "hr"].includes(session.role);
   const menus = [
-    "Human Resources",
-    "Master data",
-    "Recruitment",
+    "Data karyawan",
+    "Data master",
+    "Rekrutmen",
     "Direktori",
-    "Administration",
+    "Pengaturan modul",
     ...areas.map(areaName),
   ];
   function allowed(i: number) {

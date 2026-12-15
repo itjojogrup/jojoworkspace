@@ -1,12 +1,12 @@
 export const catalog = [
-  ["hr", "HR Management", "Karyawan, kontrak dan surat"],
-  ["finance", "Finance & Payroll", "Periode dan verifikasi payroll"],
-  ["attendance", "Attendance", "Jadwal dan koreksi kehadiran"],
-  ["operations", "Operations", "Planning, laporan dan target"],
-  ["performance", "Performance", "Evaluasi dan tindak lanjut"],
-  ["training", "Learning & Training", "Rencana dan evaluasi pelatihan"],
-  ["recruitment", "Recruitment", "Lowongan dan seleksi kandidat"],
-  ["self_service", "Employee Self-Service", "Pengajuan cuti dan surat"],
+  ["hr", "Kepegawaian", "Karyawan, kontrak dan surat"],
+  ["finance", "Penggajian", "Periode dan verifikasi payroll"],
+  ["attendance", "Absensi", "Jadwal dan koreksi kehadiran"],
+  ["operations", "Rencana & laporan", "Rencana kerja dan laporan harian"],
+  ["performance", "Kinerja staf", "Evaluasi dan tindak lanjut"],
+  ["training", "Pelatihan", "Rencana dan evaluasi pelatihan"],
+  ["recruitment", "Rekrutmen", "Lowongan dan seleksi kandidat"],
+  ["self_service", "Pengajuan saya", "Pengajuan cuti dan surat"],
 ] as const;
 
 export type Id = (typeof catalog)[number][0];

@@ -12,10 +12,10 @@ function Workspace() {
   const [warning, warn] = useState("");
   const [tab, choose] = useState(location.pathname === "/recruitment" ? 2 : 0);
   const menus = [
-    "Human Resources",
-    "Master data",
-    "Recruitment",
-    "Administration",
+    "Data karyawan",
+    "Data master",
+    "Rekrutmen",
+    "Pengaturan modul",
     ...areas.map(areaName),
   ];
   const visible = (i) =>

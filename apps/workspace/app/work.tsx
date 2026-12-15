@@ -8,8 +8,8 @@ const kinds = {
   },
   attendance: { shift: "Jadwal shift", adjustment: "Koreksi kehadiran" },
   operations: {
-    plan: "Planning",
-    report: "Daily Report",
+    plan: "Rencana kerja",
+    report: "Laporan harian",
     correction: "Tindakan perbaikan",
   },
   performance: { evaluation: "Evaluasi staf", followup: "Tindak lanjut" },
@@ -26,9 +26,7 @@ export const areas = Object.keys(kinds) as (keyof typeof kinds)[];
 export const areaName = (id: Id) =>
   id === "hr"
     ? "Kontrak & surat"
-    : id === "operations"
-      ? "Operations Control Center"
-      : catalog.find((c) => c[0] === id)?.[1];
+    : catalog.find((c) => c[0] === id)?.[1];
 export function Switches({
   active,
   disabled,

@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const icons = {
+  down: "M6 9l6 6 6-6",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
   people:
     "M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M16 4a3.5 3.5 0 0 1 0 7m1 4q5 0 5 6",
   data: "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6 M3 12a9 3.5 0 0 0 18 0",
@@ -43,18 +45,32 @@ function Icon({ name }: { name: Glyph }) {
     </svg>
   );
 }
-const sections: [string, Glyph[]][] = [
-  ["Personalia", ["people", "directory", "recruit", "file", "time"]],
-  ["Operasional", ["ops", "chart", "training", "finance", "self"]],
-  ["Pengaturan", ["data", "settings"]],
+const sections: [string, Glyph, Glyph[]][] = [
+  ["Kepegawaian", "people", ["people", "directory", "recruit", "file"]],
+  ["Kehadiran & cuti", "time", ["time", "self"]],
+  ["Operasional", "ops", ["ops", "chart", "training"]],
+  ["Penggajian", "finance", ["finance"]],
+  ["Pengaturan", "settings", ["data", "settings"]],
 ];
+const terms: Partial<Record<Glyph, string>> = {
+  people: "hr pegawai mutasi penempatan ktp cv",
+  data: "brand outlet lokasi jabatan divisi perusahaan cv struktur organisasi master data",
+  recruit: "lowongan kandidat pelamar seleksi recruitment",
+  time: "absen shift jadwal koreksi kehadiran attendance",
+  self: "cuti izin surat permohonan",
+  finance: "gaji payroll periode verifikasi",
+  ops: "harian planning daily report",
+  training: "training evaluasi",
+  chart: "evaluasi performance",
+  settings: "administrasi aktifkan nonaktifkan modul",
+};
 const short: Partial<Record<Glyph, string>> = {
   people: "Karyawan",
   recruit: "Rekrutmen",
   time: "Absensi",
   data: "Master",
   finance: "Keuangan",
-  self: "Layanan",
+  self: "Pengajuan",
   file: "Surat",
   ops: "Operasi",
   training: "Pelatihan",
@@ -119,7 +135,15 @@ export default function WorkspaceShell({
     .filter(allowed)
     .slice(0, 4);
   const active = keys[current];
+  const group = sections.find(([, , items]) => items.includes(active))?.[0];
+  const [expanded, expand] = useState<string | null>(group ?? null);
+  const [query, search] = useState("");
+  const term = query.toLowerCase().trim();
+  useEffect(() => {
+    expand(group ?? null);
+  }, [group, current]);
   const toggle = () => {
+    search("");
     try {
       localStorage.setItem("jojo.sidebar", compact ? "full" : "compact");
     } catch {}
@@ -138,11 +162,15 @@ export default function WorkspaceShell({
   }, []);
   function go(i: number) {
     drawer.current?.close();
+    search("");
+    expand(
+      sections.find(([, , items]) => items.includes(keys[i]))?.[0] ?? null,
+    );
     if (current !== i) select(i);
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
   }
-  function link(k: Glyph, mobile = false) {
+  function link(k: Glyph, mobile = false, child = false) {
     const i = keys.indexOf(k),
       label = menus[i];
     return (
@@ -156,22 +184,80 @@ export default function WorkspaceShell({
         title={label}
         onClick={() => go(i)}
       >
-        <Icon name={k} />
+        {!child && <Icon name={k} />}
         <span>{mobile ? short[k] : label}</span>
       </button>
     );
   }
-  const links = () =>
-    sections.map(
-      ([title, items]) =>
-        items.some(allowed) && (
-          <div key={title} className="ws-group">
-            <small>{title}</small>
-            {items.filter(allowed).map((k) => link(k))}
-          </div>
-        ),
+  function links(rail = false) {
+    if (rail)
+      return sections.flatMap(([, , items]) =>
+        items.filter(allowed).map((k) => link(k)),
+      );
+    const groups = sections.map(([title, icon, items]) => {
+      const available = items.filter(allowed);
+      const matches = available.filter((k) =>
+        [title, menus[keys.indexOf(k)], terms[k], short[k]]
+          .join(" ")
+          .toLowerCase()
+          .includes(term),
+      );
+      if (!matches.length) return null;
+      if (available.length === 1) return link(matches[0]);
+      const shown = Boolean(term) || expanded === title;
+      return (
+        <div className="ws-group" key={title}>
+          <button
+            type="button"
+            className="ws-link ws-parent"
+            aria-expanded={shown}
+            aria-disabled={term ? true : undefined}
+            data-current={group === title}
+            onClick={() => {
+              if (!term) expand(shown ? null : title);
+            }}
+          >
+            <Icon name={icon} />
+            <span>{title}</span>
+            <Icon name="down" />
+          </button>
+          {shown && (
+            <div className="ws-tree">
+              {matches.map((k) => (
+                <div key={k}>{link(k, false, true)}</div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    });
+    return (
+      <>
+        <label className="ws-search">
+          <Icon name="search" />
+          <input
+            type="search"
+            placeholder="Cari menu"
+            aria-label="Cari menu"
+            value={query}
+            onInput={(e) => search(e.currentTarget.value)}
+          />
+        </label>
+        {groups.some(Boolean) ? (
+          groups
+        ) : (
+          <p role="status" className="ws-empty">
+            Menu tidak ditemukan. Coba kata lain.
+          </p>
+        )}
+      </>
     );
-  const open = () => drawer.current?.showModal();
+  }
+  const open = () => {
+    search("");
+    expand(group ?? null);
+    drawer.current?.showModal();
+  };
   const initials = organization
     .trim()
     .split(/\s+/)
@@ -186,7 +272,7 @@ export default function WorkspaceShell({
           <strong>JOJO.</strong>
           <span>Workspace</span>
         </div>
-        <nav aria-label="Navigasi utama">{links()}</nav>
+        <nav aria-label="Navigasi utama">{links(compact)}</nav>
         <div className="ws-account" title={organization}>
           <b>{initials}</b>
           <div>
@@ -213,7 +299,7 @@ export default function WorkspaceShell({
             <Icon name="menu" />
           </button>
           <div className="ws-path">
-            <span>Workspace</span>
+            {group !== menus[current] && <span>{group}</span>}
             <strong>{menus[current]}</strong>
           </div>
           <div className="ws-role">{role.replaceAll("_", " ")}</div>

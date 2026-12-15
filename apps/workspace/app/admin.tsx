@@ -85,7 +85,7 @@ const next: Record<string, string[]> = {
   Screening: ["Interview", "Rejected"],
   Interview: ["Offering", "Rejected"],
 };
-const tabs = ["Human Resources", "Master data", "Recruitment"];
+const tabs = ["Data karyawan", "Data master", "Rekrutmen"];
 function select(name: string, label: string, items: Item[], initial?: number) {
   return (
     <label>
