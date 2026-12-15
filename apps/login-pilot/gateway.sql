@@ -1,6 +1,11 @@
 CREATE OR REPLACE FUNCTION jojo_workspace_dev.web_call(text,text)
 RETURNS SETOF text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $gateway$
 DECLARE
+ selected_id integer;
+ selected_version text;
+ selected_state integer;
+ ref_count bigint;
+ ref_summary text;
  payload_in jsonb := $2::jsonb;
  op_code text := payload_in->>'action';
  member jojo_workspace_dev.session_principal%ROWTYPE;

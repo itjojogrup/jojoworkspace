@@ -66,7 +66,7 @@ try {
   await request(await issue(id, "area_manager"), "read", {}, 403);
   const brand = await add("brand", { code: tag });
   const company = await add("company", { brand });
-  const location = await add("location", { brand, zone: "Asia/Pontianak" });
+  const location = await add("location", { brand, company, zone: "Asia/Pontianak" });
   const division = await add("division"),
     position = await add("position", { division });
   const exitReason = await add("reason");
@@ -83,12 +83,14 @@ try {
   const wrong = await add("location", {
     name: "Other" + tag,
     brand: second,
+    company: await add("company", { brand: second, name: "OtherCV" + tag }),
     zone: "Asia/Jakarta",
   });
   await request(admin, "create", { ...employee, location: wrong }, 403);
   const moved = await add("location", {
     name: "Moved" + tag,
     brand,
+    company,
     zone: "Asia/Jakarta",
   });
   const staff = await add("create", employee);

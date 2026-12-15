@@ -16,11 +16,11 @@ BEGIN
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"read"}')::jsonb INTO v;
  IF v->'brands'->0->>'id' IS DISTINCT FROM b THEN RAISE EXCEPTION 'read'; END IF;
  SELECT web.result::jsonb->>'id' INTO comp FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','company','brand',b,'name','QA Company','address','QA Street','nib','123','letterhead_logo_path','workspace/v1/logo/test.png')::text) web(result);
- SELECT web.result::jsonb->>'id' INTO loc FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','location','brand',b,'zone','Asia/Pontianak','name','QA Office','city','QA City')::text) web(result);
+ SELECT web.result::jsonb->>'id' INTO loc FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','location','brand',b,'company',comp,'zone','Asia/Pontianak','name','QA Office','city','QA City')::text) web(result);
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"division","name":"QA"}')::jsonb INTO v;
  SELECT web.result::jsonb->>'id' INTO pos FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','position','division',v->>'id','name','QA Staff')::text) web(result);
  formdata:=jsonb_build_object('company',comp,'location',loc,'position',pos,'name','QA Staff','join','2025-01-01','code',substr(key1,1,12));
- INSERT INTO jojo_workspace_dev.outlet_companies(location_id,company_id) VALUES(loc::int,comp::int);
+ IF NOT EXISTS(SELECT FROM jojo_workspace_dev.outlet_companies WHERE location_id=loc::int AND company_id=comp::int) THEN RAISE EXCEPTION 'outlet mapping'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','company','brand',b,'name','QA Alternate')::text)::jsonb INTO v;
  IF EXISTS(SELECT FROM jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','company',v->>'id'))::text)) THEN RAISE EXCEPTION 'outlet company mismatch'; END IF;
  IF EXISTS(SELECT FROM jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','birth_date','2026-01-01'))::text)) THEN RAISE EXCEPTION 'invalid birth'; END IF;

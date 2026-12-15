@@ -17,6 +17,9 @@ brands AS (
 ), locations AS (
  SELECT l.id,l.name,l.brand_id,l.timezone_name,oc.company_id FROM jojo_workspace_dev.locations l
  LEFT JOIN jojo_workspace_dev.outlet_companies oc ON oc.location_id=l.id JOIN brands b ON b.id=l.brand_id WHERE l.is_active=1
+ AND ( ($2::text::jsonb)->>'action'<>'job' OR EXISTS (
+ SELECT FROM jojo_workspace_dev.companies c JOIN jojo_workspace_dev.hr_company h ON h.company_id=c.id
+ JOIN auth ON auth.org=h.organization_id WHERE c.id=oc.company_id AND c.brand_id=l.brand_id AND c.is_active=1))
 ), divisions AS (
  SELECT d.id,d.name FROM jojo_workspace_dev.divisions d JOIN jojo_workspace_dev.hr_division h ON h.division_id=d.id
  JOIN auth ON auth.org=h.organization_id WHERE d.is_active=1
@@ -25,7 +28,7 @@ brands AS (
 ), reasons AS (
  SELECT r.id,r.name FROM jojo_workspace_dev.exit_reasons r
  JOIN jojo_workspace_dev.hr_event e ON e.action='reason' AND e.entity_id=r.id
- JOIN auth ON auth.org=e.organization_id WHERE r.is_active=1 AND ($2::text::jsonb)->>'action' IN ('read','master_rename')
+ JOIN auth ON auth.org=e.organization_id WHERE r.is_active=1 AND ($2::text::jsonb)->>'action' IN ('read','master_rename','master_detail','master_update','exit','reason')
 ), recruiting AS (
  SELECT auth.org FROM auth JOIN jojo_workspace_dev.module_setting m ON m.organization_id=auth.org
  WHERE m.module_code='recruitment' AND m.enabled FOR SHARE OF m
@@ -60,9 +63,11 @@ brands AS (
  FROM companies c JOIN jojo_workspace_dev.locations l ON l.brand_id=c.brand_id
  LEFT JOIN jojo_workspace_dev.outlet_companies oc ON oc.location_id=l.id CROSS JOIN positions p CROSS JOIN input
  WHERE c.id=(d->>'company')::int AND l.id=(d->>'location')::int AND p.id=(d->>'position')::int
- AND (oc.company_id IS NULL OR oc.company_id=c.id)
+ AND oc.company_id=c.id
+ AND (NOT (d ? 'division') OR d->>'division'=p.division_id::text)
+ AND (NOT (d ? 'brand') OR d->>'brand'=c.brand_id::text)
  AND (l.is_active=1 OR (d->>'action'='edit' AND EXISTS
- (SELECT FROM staff old WHERE old.id=(d->>'id')::int AND old.location_id=l.id)))
+ (SELECT FROM staff old WHERE old.id=(d->>'id')::int AND old.location_id=l.id AND old.company_id=c.id AND old.position_id=p.id)))
  AND (nullif(d->>'birth_date','') IS NULL OR
  (d->>'birth_date')::date < CASE WHEN d->>'action'='create' THEN (d->>'join')::date
  ELSE coalesce((SELECT join_date FROM staff WHERE id=(d->>'id')::int),current_date+1) END

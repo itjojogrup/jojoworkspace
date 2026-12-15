@@ -1,4 +1,5 @@
-import { rename, outlet } from "./master.mjs";
+import { lifecycle } from "./master-status.mjs";
+import { rename, detail, update } from "./master.mjs";
 import { hire, candidates } from "./onboarding.mjs";
 import { employeeChange, profile } from "./employee.mjs";
 // Generate static PL/pgSQL branches from the same statements used by Rust.
@@ -28,7 +29,7 @@ const branches = [
 for (const [, key, sql] of rust.matchAll(
   /^ "(\w+)" if .*?=>"\n([\s\S]*?)",$/gm,
 )) {
-  const change = key === "location" ? outlet : employeeChange(key, sql);
+  const change = employeeChange(key, sql);
   branches.push([
     "'" + key + "'",
     scope + ", " + (key === "create" ? hire(change) : change) + ", " + log,
@@ -37,6 +38,8 @@ for (const [, key, sql] of rust.matchAll(
 if (branches.length !== 16)
   throw Error("Unexpected operation count " + branches.length);
 branches.push(["'master_rename'", scope + ", " + rename]);
+branches.push(["'master_detail'", scope + " " + detail]);
+branches.push(["'master_update'", scope + ", " + update]);
 const body = branches
   .map(
     ([keys, sql]) =>
@@ -47,4 +50,4 @@ const body = branches
       "; RETURN; END IF;",
   )
   .join("\n");
-console.log(read("gateway.sql").replace("-- ADMIN_STATEMENTS", () => body));
+console.log(read("gateway.sql").replace("-- ADMIN_STATEMENTS", () => lifecycle(scope) + "\n" + body));

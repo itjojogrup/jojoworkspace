@@ -14,6 +14,16 @@ type Item = {
   code?: string;
   timezone_name?: string;
   division_id?: number;
+  revision?: string;
+  description?: string;
+  address?: string;
+  city?: string;
+  phone?: string;
+  email?: string;
+  npwp?: string;
+  nib?: string;
+  severity?: string;
+  rehirable?: number;
 };
 type Hire = {
   candidate: string;
@@ -123,11 +133,20 @@ export default function Admin({
 }) {
   const [category, setCategory] = useState<Action>("brand");
   const [lookup, setLookup] = useState("");
+  const [archived, setArchived] = useState<Item[] | null>(null);
+  const [impact, setImpact] = useState<{
+    item: Item;
+    revision: string;
+    count: number;
+    sources?: string;
+    active: boolean;
+  } | null>(null);
   const [correct, setCorrect] = useState<Item | null>(null);
   const [view, setView] = useState("Papan");
   const [draft, setDraft] = useState("");
   const [hires, setHires] = useState<Hire[]>([]);
   const [hire, chooseHire] = useState<Hire | null>(null);
+  const [division, setDivision] = useState(0);
   const [outlet, setOutlet] = useState(0);
   const [profile, setProfile] = useState<Profile>({});
   const [data, set] = useState<Data | null>(null),
@@ -253,6 +272,9 @@ export default function Admin({
     window.scrollTo(0, 0);
     review(c);
     open(a);
+    setDivision(
+      data?.positions.find((p) => p.id === s?.position_id)?.division_id ?? 0,
+    );
     setOutlet(s?.location_id ?? 0);
     filter(s?.brand_id ?? 0);
     notify("");
@@ -325,33 +347,130 @@ export default function Admin({
     if (category === "company") return name(data.brands, i.brand_id!);
     return "";
   }
-  const matches = (master[category] ?? []).filter((i) =>
+  const masterHelp: Partial<Record<Action, string>> = {
+    brand: "Buat brand sebelum menambahkan perusahaan atau outlet.",
+    company:
+      "Satu brand dapat memiliki beberapa CV. Setiap CV mengikuti satu brand.",
+    location:
+      "Pilih brand, lalu CV dan zona waktu. Penempatan karyawan mengikuti CV outlet.",
+    division: "Buat divisi sebelum menambahkan jabatan.",
+    position: "Nama jabatan harus unik dalam satu divisi.",
+    reason: "Owner menetapkan kategori dan kelayakan untuk direkrut kembali.",
+  };
+  const matches = (archived ?? master[category] ?? []).filter((i) =>
     [i.name, relation(i)]
       .join(" ")
       .toLowerCase()
       .includes(lookup.trim().toLowerCase()),
   );
-  async function rename(e: FormEvent<HTMLFormElement>) {
+  async function inspectMaster(item?: Item) {
+    if (busy || !owner) return;
+    wait(true);
+    notify("");
+    try {
+      if (item) {
+        const check = await request({
+          action: "master_impact",
+          entity: category,
+          id: String(item.id),
+        });
+        if (check.active !== (archived === null))
+          throw Error("Status berubah. Muat ulang daftar.");
+        setImpact({ ...check, item });
+        window.scrollTo(0, 0);
+      } else {
+        const result = archived
+          ? null
+          : await request({ action: "master_archived", entity: category });
+        setArchived(result?.items ?? null);
+        setLookup("");
+      }
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  async function changeStatus(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!impact || busy || !owner) return;
+    const reason = String(
+      new FormData(e.currentTarget).get("reason") ?? "",
+    ).trim();
+    if (!reason) return notify("Alasan wajib diisi.");
+    wait(true);
+    try {
+      await request({
+        action: "master_status",
+        entity: category,
+        id: String(impact.item.id),
+        to: impact.active ? "archive" : "restore",
+        revision: impact.revision,
+        reason,
+      });
+      notify(
+        impact.active
+          ? "Data diarsipkan. Riwayat tetap tersimpan."
+          : "Data dipulihkan.",
+      );
+      setImpact(null);
+      setArchived(null);
+      setLookup("");
+      reload((n) => n + 1);
+    } catch {
+      notify("Status belum berubah. Periksa kembali relasi dan versi data.");
+      wait(false);
+    }
+  }
+  async function openMaster(item: Item) {
+    if (busy) return;
+    wait(true);
+    notify("");
+    try {
+      const detail = await request({
+        action: "master_detail",
+        entity: category,
+        id: String(item.id),
+      });
+      if (!detail?.revision) throw Error("Muat ulang Data Master.");
+      setCorrect({ ...item, ...detail });
+      window.scrollTo(0, 0);
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  async function saveMaster(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!correct || busy) return;
     const fields = new FormData(e.currentTarget);
     const updated = String(fields.get("name")).trim();
     const reason = String(fields.get("reason")).trim();
-    if (!updated || !reason || updated === correct.name)
-      return notify("Masukkan nama baru dan alasan perubahan.");
+    const changes = Object.fromEntries(
+      Array.from(fields.entries()).filter(
+        ([k, value]) =>
+          !["name", "reason"].includes(k) &&
+          String(value).trim() !== String(correct[k as keyof Item] ?? ""),
+      ),
+    );
+    if (!updated || !reason) return notify("Nama dan alasan wajib diisi.");
+    if (updated === correct.name && !Object.keys(changes).length)
+      return notify("Belum ada perubahan.");
     wait(true);
     try {
       await request({
-        action: "master_rename",
+        ...changes,
+        action: "master_update",
         id: String(correct.id),
         entity: category,
-        original: correct.name,
+        revision: correct.revision,
         name: updated,
         reason,
       });
       setCorrect(null);
       setLookup("");
-      notify("Nama diperbarui. Relasi tetap sama.");
+      notify("Data diperbarui. Relasi tetap sama.");
       reload((n) => n + 1);
     } catch {
       notify(
@@ -566,7 +685,9 @@ export default function Admin({
                       "reason",
                     ].includes(action)
                       ? 150
-                      : 100
+                      : action === "position"
+                        ? 120
+                        : 100
                   }
                 />
               </label>
@@ -655,14 +776,18 @@ export default function Admin({
                   Email perusahaan
                   <input type="email" name="email" maxLength={100} />
                 </label>
-                <label>
-                  NPWP perusahaan
-                  <input name="companyTax" maxLength={50} />
-                </label>
-                <label>
-                  NIB
-                  <input name="nib" maxLength={50} />
-                </label>
+                {owner && (
+                  <>
+                    <label>
+                      NPWP perusahaan
+                      <input name="companyTax" maxLength={50} />
+                    </label>
+                    <label>
+                      NIB
+                      <input name="nib" maxLength={50} />
+                    </label>
+                  </>
+                )}
               </div>
             )}
             {action === "reason" && (
@@ -684,7 +809,7 @@ export default function Admin({
                 </label>
               </div>
             )}
-            {extended && action === "location" && (
+            {action === "location" && (
               <div key={brand}>
                 {select(
                   "company",
@@ -748,8 +873,7 @@ export default function Admin({
                         ? staff.company_id
                         : undefined);
                     const choices = data.companies.filter(
-                      (c) =>
-                        c.brand_id === brand && (!mapped || c.id === mapped),
+                      (c) => c.brand_id === brand && c.id === mapped,
                     );
                     return (
                       <label key={outlet}>
@@ -770,21 +894,50 @@ export default function Admin({
                           ))}
                         </select>
                         {mapped && <small>Mengikuti outlet yang dipilih</small>}
+                        {!!outlet && !choices.length && (
+                          <small>
+                            Periksa pemetaan CV outlet di Data Master.
+                          </small>
+                        )}
                       </label>
                     );
                   })()}
-                {select(
-                  "position",
-                  "Jabatan",
-                  data.positions
-                    .filter((p) => !hire || p.id === hire.position_id)
-                    .map((p) => ({
-                      ...p,
-                      name:
-                        name(data.divisions, p.division_id!) + " / " + p.name,
-                    })),
-                  hire?.position_id ?? staff?.position_id,
+                {!hire && (
+                  <label>
+                    Divisi
+                    <select
+                      required
+                      name="division"
+                      value={division || ""}
+                      onChange={(e) => setDivision(+e.currentTarget.value)}
+                    >
+                      <option value="">Pilih divisi</option>
+                      {data.divisions.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
+                <div key={hire?.candidate ?? division}>
+                  {select(
+                    "position",
+                    "Jabatan",
+                    data.positions
+                      .filter((p) =>
+                        hire
+                          ? p.id === hire.position_id
+                          : p.division_id === division,
+                      )
+                      .map((p) => ({
+                        ...p,
+                        name:
+                          name(data.divisions, p.division_id!) + " / " + p.name,
+                      })),
+                    hire?.position_id ?? staff?.position_id,
+                  )}
+                </div>
               </div>
             )}
             {action === "edit" && (
@@ -819,6 +972,12 @@ export default function Admin({
             )}
             {action === "exit" && (
               <>
+                {!data.reasons.length && (
+                  <p role="alert">
+                    Minta Owner menambahkan alasan keluar di Data Master sebelum
+                    melanjutkan.
+                  </p>
+                )}
                 {select("exitReason", "Alasan keluar", data.reasons)}
                 <label>
                   Tanggal keluar
@@ -1216,16 +1375,63 @@ export default function Admin({
         )}
         {data && !action && tab === 1 && (
           <>
-            {correct ? (
-              <form onSubmit={rename}>
-                <h2>Ubah nama · {labels[category]}</h2>
+            {impact ? (
+              <form onSubmit={changeStatus}>
+                <h2>
+                  {impact.active ? "Arsipkan" : "Pulihkan"} {labels[category]}
+                </h2>
+                <p>
+                  <strong>{impact.item.name}</strong> · ID {impact.item.id}
+                </p>
+                {impact.active && impact.count > 0 ? (
+                  <>
+                    <p role="alert">
+                      Arsip diblokir. Ada {impact.count} referensi ke data ini,
+                      termasuk riwayat.
+                    </p>
+                    <p style={{ overflowWrap: "anywhere" }}>{impact.sources}</p>
+                    <p>
+                      Periksa keterkaitan bersama HR. Pertahankan riwayat
+                      transaksi.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {impact.active
+                        ? "Tidak ada referensi penghalang. Data akan hilang dari pilihan aktif tanpa menghapus ID."
+                        : "ID dan relasi lama akan tersedia kembali untuk transaksi baru."}
+                    </p>
+                    <label>
+                      Alasan perubahan
+                      <input name="reason" maxLength={160} required />
+                    </label>
+                    <button type="submit" className="save">
+                      {impact.active ? "Konfirmasi arsip" : "Pulihkan data"}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImpact(null);
+                    notify("");
+                  }}
+                >
+                  Kembali
+                </button>
+              </form>
+            ) : correct ? (
+              <form onSubmit={saveMaster}>
+                <h2>Edit {labels[category]}</h2>
+                <p>{relation(correct)}</p>
                 <p>Nama sebelumnya · {correct.name}</p>
                 <p>
                   Perubahan berlaku untuk semua data yang memakai ID ini.
                   Penempatan karyawan tetap sama.
                 </p>
                 <label>
-                  Nama baru
+                  Nama
                   <input
                     name="name"
                     required
@@ -1239,6 +1445,128 @@ export default function Admin({
                     }
                   />
                 </label>
+                {category === "brand" && (
+                  <>
+                    <label>
+                      Kode brand
+                      <input
+                        name="code"
+                        required
+                        maxLength={30}
+                        defaultValue={correct.code}
+                      />
+                    </label>
+                    <label>
+                      Deskripsi
+                      <textarea
+                        name="description"
+                        maxLength={1000}
+                        defaultValue={correct.description ?? ""}
+                      />
+                    </label>
+                  </>
+                )}
+                {category === "location" && (
+                  <div className="placement">
+                    <label>
+                      Kota
+                      <input
+                        name="city"
+                        maxLength={100}
+                        defaultValue={correct.city ?? ""}
+                      />
+                    </label>
+                    <label>
+                      Zona waktu
+                      <select
+                        name="timezone_name"
+                        required
+                        defaultValue={correct.timezone_name ?? ""}
+                      >
+                        <option value="">Pilih zona waktu</option>
+                        {data.zones.map((z) => (
+                          <option key={z} value={z}>
+                            {z}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
+                {(category === "location" || category === "company") && (
+                  <label>
+                    Alamat
+                    <textarea
+                      name="address"
+                      maxLength={1000}
+                      defaultValue={correct.address ?? ""}
+                    />
+                  </label>
+                )}
+                {category === "company" && (
+                  <div className="placement">
+                    <label>
+                      Telepon
+                      <input
+                        name="phone"
+                        type="tel"
+                        maxLength={50}
+                        defaultValue={correct.phone ?? ""}
+                      />
+                    </label>
+                    <label>
+                      Email
+                      <input
+                        name="email"
+                        type="email"
+                        maxLength={100}
+                        defaultValue={correct.email ?? ""}
+                      />
+                    </label>
+                    {owner && (
+                      <>
+                        <label>
+                          NPWP perusahaan
+                          <input
+                            name="npwp"
+                            maxLength={50}
+                            defaultValue={correct.npwp ?? ""}
+                          />
+                        </label>
+                        <label>
+                          NIB
+                          <input
+                            name="nib"
+                            maxLength={50}
+                            defaultValue={correct.nib ?? ""}
+                          />
+                        </label>
+                      </>
+                    )}
+                  </div>
+                )}
+                {category === "reason" && owner && (
+                  <div className="placement">
+                    <label>
+                      Kategori
+                      <select name="severity" defaultValue={correct.severity}>
+                        <option value="GREEN">Hijau</option>
+                        <option value="YELLOW">Kuning</option>
+                        <option value="RED">Merah</option>
+                      </select>
+                    </label>
+                    <label>
+                      Dapat direkrut kembali
+                      <select
+                        name="rehirable"
+                        defaultValue={String(correct.rehirable)}
+                      >
+                        <option value="1">Ya</option>
+                        <option value="0">Tidak</option>
+                      </select>
+                    </label>
+                  </div>
+                )}
                 <label>
                   Alasan perubahan
                   <input name="reason" required maxLength={160} />
@@ -1269,6 +1597,7 @@ export default function Admin({
                       aria-pressed={category === key}
                       onClick={() => {
                         setCategory(key as Action);
+                        setArchived(null);
                         setLookup("");
                         notify("");
                       }}
@@ -1277,30 +1606,46 @@ export default function Admin({
                     </button>
                   ))}
                 </div>
+                <p>{masterHelp[category]}</p>
                 <div className="master-tools">
                   <input
                     type="search"
                     aria-label="Cari data master"
-                    placeholder="Cari nama atau relasi…"
+                    placeholder={
+                      archived
+                        ? "Cari nama dalam arsip…"
+                        : "Cari nama atau relasi…"
+                    }
                     value={lookup}
                     onInput={(e) => setLookup(e.currentTarget.value)}
                   />
-                  <button className="save" onClick={() => start(category)}>
-                    Tambah {labels[category].toLowerCase()}
-                  </button>
+                  {extended && owner && (
+                    <button onClick={() => inspectMaster()}>
+                      {archived ? "Kembali ke data aktif" : "Lihat arsip"}
+                    </button>
+                  )}
+                  {!archived && (
+                    <button className="save" onClick={() => start(category)}>
+                      Tambah {labels[category].toLowerCase()}
+                    </button>
+                  )}
                 </div>
                 {matches.length === 0 && (
                   <p>
                     {lookup
                       ? "Tidak ada hasil yang cocok."
-                      : "Belum ada data aktif."}
+                      : archived
+                        ? "Belum ada arsip dari aplikasi ini."
+                        : "Belum ada data aktif."}
                   </p>
                 )}
                 {matches.map((i) => (
                   <div key={i.id} className="master-row">
                     <div>
                       <strong>{i.name}</strong>
-                      <small>{relation(i)}</small>
+                      <small>
+                        {archived ? "Arsip · ID " + i.id : relation(i)}
+                      </small>
                     </div>
                     {documents &&
                       owner &&
@@ -1310,16 +1655,13 @@ export default function Admin({
                           Unduh logo
                         </a>
                       )}
-                    {extended && (
-                      <button
-                        onClick={() => {
-                          setCorrect(i);
-                          notify("");
-                          window.scrollTo(0, 0);
-                        }}
-                      >
-                        Ubah nama
+                    {extended && owner && (
+                      <button onClick={() => inspectMaster(i)}>
+                        {archived ? "Pulihkan" : "Cek dampak"}
                       </button>
+                    )}
+                    {extended && !archived && (
+                      <button onClick={() => openMaster(i)}>Edit</button>
                     )}
                   </div>
                 ))}
