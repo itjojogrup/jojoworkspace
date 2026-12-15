@@ -7,6 +7,7 @@ type Item = {
   id: number;
   name: string;
   brand_id?: number;
+  company_id?: number;
   has_logo?: boolean;
   division_id?: number;
 };
@@ -23,6 +24,9 @@ type Hire = {
 };
 type Staff = Item & {
   join_date?: string;
+  outlet_name?: string;
+  outlet_active?: boolean;
+  gaps?: string[];
   code: string;
   revision: string;
   active: boolean;
@@ -113,12 +117,14 @@ export default function Admin({
 }) {
   const [hires, setHires] = useState<Hire[]>([]);
   const [hire, chooseHire] = useState<Hire | null>(null);
+  const [outlet, setOutlet] = useState(0);
   const [profile, setProfile] = useState<Profile>({});
   const [data, set] = useState<Data | null>(null),
     [busy, wait] = useState(false),
     [message, notify] = useState(""),
     [target, dropTo] = useState(""),
     [filters, refine] = useState({
+      gap: "",
       brandFilter: "",
       locationFilter: "",
       state: "",
@@ -236,6 +242,7 @@ export default function Admin({
     window.scrollTo(0, 0);
     review(c);
     open(a);
+    setOutlet(s?.location_id ?? 0);
     filter(s?.brand_id ?? 0);
     notify("");
   }
@@ -243,6 +250,19 @@ export default function Admin({
     e.preventDefault();
     if (busy || !action) return;
     const body = Object.fromEntries(new FormData(e.currentTarget));
+    const joined = staff?.join_date || body.join;
+    if (
+      (action === "create" || action === "edit") &&
+      typeof joined === "string" &&
+      typeof body.birth_date === "string" &&
+      body.birth_date &&
+      body.birth_date >= joined &&
+      body.birth_date !== profile.birth_date
+    ) {
+      notify("Tanggal lahir harus sebelum tanggal masuk.");
+      window.scrollTo(0, 0);
+      return;
+    }
     if (
       action === "exit" &&
       !confirm(
@@ -380,6 +400,7 @@ export default function Admin({
                         (i) => i.candidate === e.currentTarget.value,
                       ) ?? null;
                     chooseHire(h);
+                    setOutlet(h?.outlet ?? 0);
                     filter(h?.brand_id ?? 0);
                     setProfile(h ? { email: h.email, phone: h.phone } : {});
                   }}
@@ -397,6 +418,11 @@ export default function Admin({
                     : "Pelamar muncul setelah diterima, CV bersih, dan transfer diverifikasi."}
                 </small>
               </label>
+            )}
+            {action === "edit" && !!staff?.gaps?.length && (
+              <p className="missing">
+                Perlu ditinjau · {staff.gaps.join(" · ")}
+              </p>
             )}
             {action === "edit" && (
               <label>
@@ -450,7 +476,10 @@ export default function Admin({
                   name="brand"
                   required
                   value={brand || ""}
-                  onChange={(e) => filter(+e.target.value)}
+                  onChange={(e) => {
+                    filter(+e.target.value);
+                    setOutlet(0);
+                  }}
                 >
                   <option value="">Pilih brand</option>
                   {data.brands
@@ -573,22 +602,67 @@ export default function Admin({
               select("division", "Divisi", data.divisions)}
             {["edit", "create", "job"].includes(action) && (
               <div key={hire?.candidate ?? brand} className="placement">
+                <label>
+                  Outlet
+                  <select
+                    name="location"
+                    required
+                    value={outlet || ""}
+                    onChange={(e) => setOutlet(+e.currentTarget.value)}
+                  >
+                    <option value="">Pilih outlet</option>
+                    {staff?.outlet_active === false &&
+                      staff.brand_id === brand && (
+                        <option value={staff.location_id}>
+                          {staff.outlet_name} · Nonaktif
+                        </option>
+                      )}
+                    {data.locations
+                      .filter(
+                        (l) =>
+                          l.brand_id === brand &&
+                          (!hire || l.id === hire.outlet),
+                      )
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
                 {action !== "job" &&
-                  select(
-                    "company",
-                    "Perusahaan",
-                    data.companies.filter((c) => c.brand_id === brand),
-                    staff?.company_id,
-                  )}
-                {select(
-                  "location",
-                  "Outlet",
-                  data.locations.filter(
-                    (l) =>
-                      l.brand_id === brand && (!hire || l.id === hire.outlet),
-                  ),
-                  hire?.outlet ?? staff?.location_id,
-                )}
+                  (() => {
+                    const mapped =
+                      data.locations.find((l) => l.id === outlet)?.company_id ??
+                      (outlet === staff?.location_id
+                        ? staff.company_id
+                        : undefined);
+                    const choices = data.companies.filter(
+                      (c) =>
+                        c.brand_id === brand && (!mapped || c.id === mapped),
+                    );
+                    return (
+                      <label key={outlet}>
+                        Perusahaan / CV
+                        <select
+                          name="company"
+                          required
+                          defaultValue={
+                            mapped ??
+                            (choices.length === 1 ? choices[0].id : "")
+                          }
+                        >
+                          <option value="">Pilih perusahaan</option>
+                          {choices.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        {mapped && <small>Mengikuti outlet yang dipilih</small>}
+                      </label>
+                    );
+                  })()}
                 {select(
                   "position",
                   "Jabatan",
@@ -749,6 +823,29 @@ export default function Admin({
                   ))}
               </select>
               <select
+                aria-label="Perlu ditinjau"
+                value={filters.gap}
+                onChange={(e) => {
+                  go(0);
+                  refine({ ...filters, gap: e.currentTarget.value });
+                }}
+              >
+                <option value="">Semua kelengkapan</option>
+                <option value="urgent">Prioritas · tanggal atau outlet</option>
+                <option value="any">Perlu ditinjau</option>
+                {[
+                  "Outlet nonaktif",
+                  "Cek tanggal lahir",
+                  "Data lahir",
+                  "Email",
+                  "Telepon",
+                  "Tanggal masuk",
+                  ...(owner ? ["NIK", "NPWP", "Bank atau rekening"] : []),
+                ].map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+              <select
                 aria-label="Status"
                 value={filters.state}
                 onChange={(e) => {
@@ -794,12 +891,22 @@ export default function Admin({
                         <td>
                           <b>{s.name}</b>
                           <small>{s.code}</small>
+                          {!!s.gaps?.length && (
+                            <details>
+                              <summary>
+                                Perlu ditinjau ({s.gaps.length})
+                              </summary>
+                              {s.gaps.join(" · ")}
+                            </details>
+                          )}
                         </td>
                         <td>
                           {name(data.brands, s.brand_id!)}
                           <small>{name(data.companies, s.company_id)}</small>
                         </td>
-                        <td>{name(data.locations, s.location_id)}</td>
+                        <td>
+                          {s.outlet_name ?? name(data.locations, s.location_id)}
+                        </td>
                         <td>{name(data.positions, s.position_id)}</td>
                         <td>
                           <span className={s.active ? "green" : "badge"}>

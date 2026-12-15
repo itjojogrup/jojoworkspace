@@ -16,6 +16,9 @@ SELECT jsonb_build_object(
    AND (coalesce(d->>'brandFilter','')='' OR brand_id::text=d->>'brandFilter')
    AND (coalesce(d->>'locationFilter','')='' OR location_id::text=d->>'locationFilter')
    AND (coalesce(d->>'state','')='' OR active::text=d->>'state')
+   AND (coalesce(d->>'gap','')='' OR d->>'gap'=ANY(gaps)
+        OR (d->>'gap'='urgent' AND gaps && ARRAY['Outlet nonaktif','Cek tanggal lahir'])
+        OR (d->>'gap'='any' AND cardinality(gaps)>0))
    ORDER BY name,id LIMIT 51 OFFSET coalesce((d->>'page')::int,0)*50) v),'[]'),
  'recruitment',EXISTS(SELECT FROM recruiting),
  'canRecruit',EXISTS(SELECT FROM recruiter),

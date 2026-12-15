@@ -20,9 +20,15 @@ BEGIN
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"division","name":"QA"}')::jsonb INTO v;
  SELECT web.result::jsonb->>'id' INTO pos FROM jojo_workspace_dev.web_call(key1,jsonb_build_object('action','position','division',v->>'id','name','QA Staff')::text) web(result);
  formdata:=jsonb_build_object('company',comp,'location',loc,'position',pos,'name','QA Staff','join','2025-01-01','code',substr(key1,1,12));
+ INSERT INTO jojo_workspace_dev.outlet_companies(location_id,company_id) VALUES(loc::int,comp::int);
+ SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','company','brand',b,'name','QA Alternate')::text)::jsonb INTO v;
+ IF EXISTS(SELECT FROM jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','company',v->>'id'))::text)) THEN RAISE EXCEPTION 'outlet company mismatch'; END IF;
+ IF EXISTS(SELECT FROM jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','birth_date','2026-01-01'))::text)) THEN RAISE EXCEPTION 'invalid birth'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','create','email',mail,'birth_date','2000-01-01','address_ktp','Test','children_count','0','marital_status','SINGLE','nik_encrypted','v1.test','bank_account_encrypted','v1.test','cv_file_path','workspace/v1/cv/test.pdf'))::text)::jsonb INTO v;
  emp:=v->>'id';
  IF emp IS NULL THEN RAISE EXCEPTION 'employee creation'; END IF;
+ SELECT jojo_workspace_dev.web_call(key1,'{"action":"read","gap":"Telepon"}')::jsonb INTO v;
+ IF jsonb_array_length(v->'staff') IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'missing phone'; END IF;
  IF NOT EXISTS(SELECT FROM jojo_workspace_dev.companies WHERE id=comp::int AND address='QA Street' AND nib='123') OR NOT EXISTS(SELECT FROM jojo_workspace_dev.locations WHERE id=loc::int AND city='QA City') THEN RAISE EXCEPTION 'master fields'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','document','kind','cv','id',emp)::text)::jsonb INTO v;
  IF v->>'path' IS DISTINCT FROM 'workspace/v1/cv/test.pdf' THEN RAISE EXCEPTION 'document'; END IF;

@@ -15,7 +15,8 @@ brands AS (
  SELECT c.id,c.name,c.brand_id,c.letterhead_logo_path IS NOT NULL has_logo FROM jojo_workspace_dev.companies c JOIN brands b ON b.id=c.brand_id
  JOIN jojo_workspace_dev.hr_company h ON h.company_id=c.id JOIN auth ON auth.org=h.organization_id WHERE c.is_active=1 AND ($2::text::jsonb)->>'action' NOT IN ('recruitment_read','job','stage')
 ), locations AS (
- SELECT l.id,l.name,l.brand_id,l.timezone_name FROM jojo_workspace_dev.locations l JOIN brands b ON b.id=l.brand_id WHERE l.is_active=1
+ SELECT l.id,l.name,l.brand_id,l.timezone_name,oc.company_id FROM jojo_workspace_dev.locations l
+ LEFT JOIN jojo_workspace_dev.outlet_companies oc ON oc.location_id=l.id JOIN brands b ON b.id=l.brand_id WHERE l.is_active=1
 ), divisions AS (
  SELECT d.id,d.name FROM jojo_workspace_dev.divisions d JOIN jojo_workspace_dev.hr_division h ON h.division_id=d.id
  JOIN auth ON auth.org=h.organization_id WHERE d.is_active=1
@@ -38,10 +39,33 @@ brands AS (
  JOIN locations l ON l.id=t.location_id JOIN positions p ON p.id=t.position_id CROSS JOIN recruiting
 ), staff AS (
  SELECT e.id,e.employee_code code,e.full_name name,e.brand_id,e.company_id,e.position_id,e.location_id,
- e.join_date,e.is_active=1 active,e.xmin::text revision
+ e.join_date,e.is_active=1 active,e.xmin::text revision,
+ outlet.name outlet_name,outlet.is_active=1 outlet_active,
+ array_remove(ARRAY[
+ CASE WHEN outlet.is_active<>1 AND e.is_active=1 THEN 'Outlet nonaktif' END,
+ CASE WHEN e.birth_date>=e.join_date THEN 'Cek tanggal lahir' END,
+ CASE WHEN e.birth_date IS NULL OR nullif(trim(e.birth_place),'') IS NULL THEN 'Data lahir' END,
+ CASE WHEN nullif(trim(e.email),'') IS NULL THEN 'Email' END,
+ CASE WHEN nullif(trim(e.phone),'') IS NULL THEN 'Telepon' END,
+ CASE WHEN e.join_date IS NULL THEN 'Tanggal masuk' END,
+ CASE WHEN a.role_code='owner' AND e.nik_encrypted IS NULL THEN 'NIK' END,
+ CASE WHEN a.role_code='owner' AND e.npwp_encrypted IS NULL THEN 'NPWP' END,
+ CASE WHEN a.role_code='owner' AND (e.bank_account_encrypted IS NULL OR nullif(trim(e.bank_name),'') IS NULL) THEN 'Bank atau rekening' END
+ ],NULL) gaps
  FROM jojo_workspace_dev.employees e JOIN companies c ON c.id=e.company_id AND c.brand_id=e.brand_id
+ JOIN jojo_workspace_dev.locations outlet ON outlet.id=e.location_id
+ CROSS JOIN principal a
 ), destination AS (
  SELECT c.brand_id,c.id company_id,l.id location_id,p.id position_id
- FROM companies c JOIN locations l ON l.brand_id=c.brand_id CROSS JOIN positions p CROSS JOIN input
+ FROM companies c JOIN jojo_workspace_dev.locations l ON l.brand_id=c.brand_id
+ LEFT JOIN jojo_workspace_dev.outlet_companies oc ON oc.location_id=l.id CROSS JOIN positions p CROSS JOIN input
  WHERE c.id=(d->>'company')::int AND l.id=(d->>'location')::int AND p.id=(d->>'position')::int
+ AND (oc.company_id IS NULL OR oc.company_id=c.id)
+ AND (l.is_active=1 OR (d->>'action'='edit' AND EXISTS
+ (SELECT FROM staff old WHERE old.id=(d->>'id')::int AND old.location_id=l.id)))
+ AND (nullif(d->>'birth_date','') IS NULL OR
+ (d->>'birth_date')::date < CASE WHEN d->>'action'='create' THEN (d->>'join')::date
+ ELSE coalesce((SELECT join_date FROM staff WHERE id=(d->>'id')::int),current_date+1) END
+ OR (d->>'action'='edit' AND EXISTS(SELECT FROM jojo_workspace_dev.employees prev
+ WHERE prev.id=(d->>'id')::int AND prev.birth_date=(d->>'birth_date')::date)))
 )
