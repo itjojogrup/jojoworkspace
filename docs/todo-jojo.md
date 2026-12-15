@@ -2,7 +2,7 @@
 
 Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama adalah aplikasi Cloudflare, portal kandidat dan dua skema Neon yang sudah dipakai. Status awal mengacu pada [versi aplikasi yang diperiksa](https://github.com/itjojogrup/jojoworkspace/commit/befe89beb525b06e94f83df8e228a4055005e9b2).
 
-**Mulai dari 1.1, 1.2 dan 1.3.** HR bisa mengerjakan 1.4 dan 1.5 secara paralel. Jangan menebak tanggal atau memindahkan karyawan otomatis. Dashboard ringkas menyusul setelah data dasar konsisten. Dashboard lintas modul ditutup pada tahap 10.
+**Mulai dari 0.1–0.3 untuk melindungi akun dan 0.6–0.7 untuk memastikan data bisa dipulihkan.** HR dapat menjalankan 1.4 dan 1.5 secara paralel tanpa menebak data atau memindahkan orang secara otomatis. Tuntaskan P0 untuk peran terkait sebelum memperluas akses. Dashboard ringkas menyusul setelah data dasar konsisten.
 
 **Cara memakai daftar ini.** Centang hanya cakupan yang tertulis. Untuk setiap butir yang ditutup, tambahkan tanggal, penanggung jawab, tautan perubahan dan bukti uji tanpa data pribadi. Catat hambatan dan siapa yang perlu memutuskan. Peran di bawah adalah usulan penanggung jawab bisnis. Tim pengembang menangani kode, migrasi, pengujian dan rilis bersama mereka.
 
@@ -18,6 +18,26 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [x] B08 · Form KTP dan CV mendukung tautan eksternal serta unggahan terenkripsi. Uji otomatis dokumen lulus.
 - [x] B09 · Draf lowongan, papan seleksi, perubahan tahap dan titik masuk impor kandidat tersedia.
 - [x] B10 · Alur umum draf, tinjauan, persetujuan dan penyelesaian tersedia melalui `work_item` dan `work_event`.
+
+<a id="tahap-0"></a>
+
+## 0. Keamanan dan pemulihan
+
+**Owner, administrator dan tim teknis.** Status terbuka berarti perlu implementasi atau bukti verifikasi. Gunakan lingkungan terisolasi dan data sintetis untuk pengujian. Jangan mencantumkan kunci, tautan dokumen privat atau identitas karyawan dalam bukti.
+
+- [ ] 0.1 · P0 · Wajibkan MFA untuk Owner, HR, administrator dan keuangan. Utamakan passkey atau kunci keamanan. Uji kehilangan perangkat dan pemulihan akun.
+- [ ] 0.2 · P0 · Siapkan dua identitas uji terpisah dengan izin minimum. Pastikan pembuat tidak dapat menyetujui transaksi sendiri dan peninjau yang sah dapat memutuskan.
+- [ ] 0.3 · P0 · Uji kedaluwarsa, logout semua perangkat dan pencabutan sesi setelah akun dinonaktifkan atau perannya berubah. Hubungkan bukti ke 2.1–2.3.
+- [ ] 0.4 · P0 · Tinjau hak akun aplikasi Neon, fungsi dengan hak pemilik, akses Cloudflare dan pembatasan penyimpanan R2. Pastikan akses langsung tanpa izin ditolak.
+- [ ] 0.5 · P0 · Verifikasi cakupan WAF dan pembatasan permintaan pada alamat yang benar-benar dipakai. Uji login, aktivasi, API dan unduhan secara terkendali. Catat kontrol pengganti bila perlu.
+- [ ] 0.6 · P0 · Tetapkan target kehilangan data dan waktu pemulihan bersama Owner. Verifikasi retensi cadangan Neon dan pulihkan ke lingkungan terpisah. Cocokkan jumlah baris, relasi dan waktu pemulihan.
+- [ ] 0.7 · P0 · Uji pemulihan berkas R2 beserta referensi Neon dan versi kunci. Pastikan dokumen sintetis dapat dibuka oleh peran yang tepat setelah pemulihan.
+- [ ] 0.8 · P0 · Catat akses, unduhan dan penolakan dokumen tanpa merekam isinya. Periksa izin berbagi Drive lama dan pastikan akses dicabut saat pengguna keluar.
+- [ ] 0.9 · P1 · Latih rotasi kunci enkripsi dan rahasia penandatanganan. Verifikasi dokumen lama dan baru tetap terbaca, serta prosedur pembatalan rotasi tersedia.
+- [ ] 0.10 · P1 · Terapkan pemeriksaan malware dan karantina unggahan. Uji bahwa berkas belum lolos pemeriksaan tidak dapat diunduh.
+- [ ] 0.11 · P1 · Pantau kegagalan login, perubahan izin, unduhan tidak wajar dan kegagalan layanan. Uji pengiriman peringatan, eskalasi, penanganan dan pemulihan insiden.
+- [ ] 0.12 · P1 · Petakan tujuan dan dasar pemrosesan, akses, retensi, koreksi, penghapusan serta penanganan insiden data pribadi bersama penanggung jawab privasi. Tinjau biometrik sebelum aktivasi.
+- [ ] 0.13 · P1 · Petakan kontrol [OWASP ASVS Level 2](https://owasp.org/projects/ASVS) ke bukti uji dan penanggung jawab. Gunakan [UU Pelindungan Data Pribadi](https://peraturan.go.id/files/Salinan%2BUU%2BNomor%2B27%2BTahun%2B2022.pdf) sebagai acuan tinjauan privasi.
 
 ## 1. Data master dan kualitas data
 
@@ -45,6 +65,7 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [ ] 2.6 · Tampilkan audit perubahan dan akses dokumen bagi pihak berhak. Sembunyikan nilai sensitif dari log.
 - [ ] 2.7 · Uji semua modul aktif dan nonaktif, termasuk HR mati saat rekrutmen aktif. Data lama tetap utuh dan API mengikuti hak akses.
 - [ ] 2.8 · Petakan pengajuan umum ke tabel khusus tiap modul. Uji migrasi ulang, rekonsiliasi jumlah, pemulihan dan pelestarian jejak persetujuan sebelum setiap peralihan.
+- [ ] 2.9 · Atur jalur persetujuan per transaksi dari karyawan, Supervisor Outlet, Manajer Area, Manajer Operasional, HR hingga Owner. Uji batas kewenangan, pengganti sementara dan jalur singkat untuk transaksi rutin.
 
 ## 3. Siklus kerja karyawan
 
@@ -57,6 +78,7 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [ ] 3.5 · Kelola template, kop CV, nomor surat unik, persetujuan, penerbitan serta pratinjau PDF tanpa menyimpan hasil pratinjau.
 - [ ] 3.6 · Catat teguran dan SP dengan bukti, pembatasan akses, persetujuan dan masa berlaku.
 - [ ] 3.7 · Proses keluar, alasan, kelayakan bekerja kembali, penghentian akses dan serah terima. Pastikan riwayat tetap terbaca.
+- [ ] 3.8 · Buat pusat pemantauan kontrak mendekati akhir, masa percobaan, dokumen kurang, verifikasi tertunda dan outlet nonaktif. Sediakan tautan ke riwayat penempatan, jabatan, SP dan perubahan gaji sesuai izin.
 
 ## 4. JOJO Career dan rekrutmen internal
 
@@ -67,6 +89,7 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [ ] 4.3 · Tambahkan jadwal wawancara, penilai, hasil, alasan penolakan, notifikasi dan talent pool.
 - [ ] 4.4 · Hubungkan persetujuan penawaran, revisi, penerimaan, penolakan dan kedaluwarsa.
 - [ ] 4.5 · Uji tawaran diterima hingga verifikasi dokumen, transfer dan pembuatan karyawan. Pengulangan harus menghasilkan tepat satu karyawan dengan tautan asal yang valid.
+- [ ] 4.6 · Sebelum membuka lowongan, bandingkan kebutuhan dan jumlah staf aktual per outlet, jabatan dan shift. Tandai kelebihan atau kekurangan, ajukan mutasi atau rekrutmen dan periksa kembali kuota setelah disetujui.
 
 ## 5. Kehadiran, cuti dan lembur
 
@@ -109,6 +132,8 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [ ] 8.2 · Kelola program, materi, versi, persetujuan rilis, peserta dan jadwal per outlet.
 - [ ] 8.3 · Catat kehadiran sesi, soal, nilai, batas kelulusan dan izin ujian ulang.
 - [ ] 8.4 · Terbitkan sertifikat hanya untuk peserta lulus. Hubungkan evaluasi pascapelatihan dengan kinerja berikutnya.
+- [ ] 8.5 · Buat jalur karier dan syarat promosi berbasis kompetensi serta evaluasi. Uji keputusan promosi sampai perubahan jabatan efektif.
+- [ ] 8.6 · Petakan posisi kritis, kandidat penerus, kesiapan dan rencana pengembangan. Batasi informasi suksesi ke pejabat berwenang.
 
 ## 9. Aset, checklist dan layanan mandiri
 
@@ -118,13 +143,26 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [ ] 9.2 · Buat checklist outlet per jadwal dengan bukti, tugas terlambat dan riwayat penyelesaian.
 - [ ] 9.3 · Sediakan profil pribadi, pengajuan perubahan, cuti, surat, riwayat status dan akses slip sesuai modul aktif.
 - [ ] 9.4 · Terbitkan pengumuman dan notifikasi sesuai cakupan pengguna. Uji baca, pengiriman ulang tanpa duplikasi dan tautan tujuan.
+- [ ] 9.5 · Beri manajer akses mandiri ke tim, jadwal, antrean persetujuan dan kebutuhan staf. Uji batas area dan pencabutan akses setelah mutasi.
+- [ ] 9.6 · Sediakan survei keterlibatan karyawan dan tindak lanjut. Tetapkan ambang minimum responden sebelum menampilkan agregat agar jawaban individu terlindungi.
 
-## 10. Laporan, penerimaan dan peluncuran
+## 10. Dashboard, analitik HR dan laporan
 
 **Owner, pemilik proses dan tim teknis.** Tutup tahap ini setelah modul wajib lulus uji bisnis.
 
 - [ ] 10.1 · Lengkapi dashboard per peran dan widget HR yang dapat disusun ulang. Simpan preferensi dan sembunyikan modul nonaktif.
 - [ ] 10.2 · Cocokkan laporan HR, rekrutmen, kehadiran, payroll dan operasional dengan sumber per periode. Uji ekspor dan penyamaran kolom privat.
+- [ ] 10.11 · Tampilkan jumlah karyawan, biaya tenaga kerja, tingkat keluar, keterlambatan, produktivitas, capaian target, efektivitas rekrutmen dan pelatihan serta persetujuan tertunda untuk Owner. Dokumentasikan rumus, periode, cakupan brand dan outlet. Cocokkan setiap indikator dengan data sumber.
+
+<a id="tahap-11"></a>
+
+## 11. Audit akhir, uji penerimaan dan peluncuran
+
+**Owner, tim teknis, pemeriksa independen dan pemilik proses.** Nomor 10.3–10.10 dipertahankan dari daftar awal. Tuntaskan 11.1–11.3 sebelum keputusan peluncuran pada 10.10.
+
+- [ ] 11.1 · Lakukan pemeriksaan keamanan independen sesuai cakupan yang disetujui. Catat tingkat risiko, perbaikan dan uji ulang. Tutup temuan kritis dan dokumentasikan keputusan atas risiko tersisa.
+- [ ] 11.2 · Uji beban absensi serentak, proses payroll dan pembuatan laporan dengan data sintetis. Bandingkan latensi, kegagalan, biaya dan konsistensi transaksi dengan batas yang disepakati.
+- [ ] 11.3 · Satukan bukti pemulihan, izin lintas peran, penerimaan pengguna dan hasil audit. Catat keputusan lanjut atau tunda, penanggung jawab dan kondisi pembatalan rilis.
 - [ ] 10.3 · Latih migrasi data lama, bandingkan jumlah dan relasi, selesaikan duplikat dan tetapkan waktu penghentian input ganda.
 - [ ] 10.4 · Jalankan skenario lintas modul dari kandidat diterima sampai keluar, serta dari target sampai pelatihan. Uji transaksi bersamaan dan kegagalan parsial.
 - [ ] 10.5 · Uji Safari dan Chrome di HP serta desktop, navigasi keyboard, koneksi lambat dan volume saat jam sibuk. Catat ambang penerimaan dan hasil.
