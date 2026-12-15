@@ -41,7 +41,9 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [ ] 0.6 · P0 · Tetapkan target kehilangan data dan waktu pemulihan bersama Owner. Verifikasi retensi cadangan Neon dan pulihkan ke lingkungan terpisah. Cocokkan jumlah baris, relasi dan waktu pemulihan.
 - [ ] 0.7 · P0 · Uji pemulihan berkas R2 beserta referensi Neon dan versi kunci. Pastikan dokumen sintetis dapat dibuka oleh peran yang tepat setelah pemulihan.
 - [ ] 0.8 · P0 · Catat akses, unduhan dan penolakan dokumen tanpa merekam isinya. Periksa izin berbagi Drive lama dan pastikan akses dicabut saat pengguna keluar.
-- [ ] 0.9 · P1 · Latih rotasi kunci enkripsi dan rahasia penandatanganan. Verifikasi dokumen lama dan baru tetap terbaca, serta prosedur pembatalan rotasi tersedia.
+- [x] 0.9 · P1 · Latih rotasi kunci enkripsi dan rahasia penandatanganan. Verifikasi dokumen lama dan baru tetap terbaca, serta prosedur pembatalan rotasi tersedia.
+
+  **15 Desember 2026 · Codex · latihan lokal** — [Perubahan dan uji](https://github.com/itjojogrup/jojoworkspace/commit/723dbf445088b912347f1ae8468ae268d385f30b) lulus melalui `npm test` di `apps/login-pilot`. [Langkah pemulihan dan pembatalan](rotasi-dokumen.md). Untuk 0.7 dan 3.11, simulasi pemulihan objek, benturan kunci dan kegagalan unggah kedua lulus. Verifikasi terintegrasi di R2 dan Neon masih terbuka.
 - [ ] 0.10 · P1 · Terapkan pemeriksaan malware dan karantina unggahan. Uji bahwa berkas belum lolos pemeriksaan tidak dapat diunduh.
 - [ ] 0.11 · P1 · Pantau kegagalan login, perubahan izin, unduhan tidak wajar dan kegagalan layanan. Uji pengiriman peringatan, eskalasi, penanganan dan pemulihan insiden.
 - [ ] 0.12 · P1 · Petakan tujuan dan dasar pemrosesan, akses, retensi, koreksi, penghapusan serta penanganan insiden data pribadi bersama penanggung jawab privasi. Tinjau biometrik sebelum aktivasi.
