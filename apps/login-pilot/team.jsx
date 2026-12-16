@@ -43,7 +43,7 @@ export async function api(payload) {
     );
   return res.json();
 }
-export default function Team({ owner, onBusy }) {
+export default function Team({ owner, onBusy, review }) {
   const [data, set] = useState(null),
     [tab, select] = useState("Tim"),
     [query, search] = useState(""),
@@ -323,9 +323,24 @@ export default function Team({ owner, onBusy }) {
             </form>
           ) : (
             <>
+              {data.activeCount != null && review && (
+                <div className="review-links">
+                  <strong>
+                    {data.activeCount} karyawan aktif ·{" "}
+                    {data.activeCount - staff.length} di luar direktori outlet
+                    aktif
+                  </strong>
+                  <button onClick={() => review("Outlet nonaktif")}>
+                    Outlet nonaktif · {data.closedCount}
+                  </button>
+                  <button onClick={() => review("Cek tanggal lahir")}>
+                    Cek tanggal lahir · {data.dateCount}
+                  </button>
+                </div>
+              )}
               <div className="metrics">
                 {[
-                  ["Karyawan aktif", staff.length, "Tim", ""],
+                  ["Di outlet aktif", staff.length, "Tim", ""],
                   ["Outlet aktif", outlets.length, "Outlet", ""],
                   [
                     "Tanpa area",

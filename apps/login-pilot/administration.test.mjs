@@ -285,6 +285,10 @@ try {
       ...extra,
     });
   assert.equal((await team()).staff.length, 2);
+  assert.equal((await team()).activeCount, 3);
+  assert.equal((await team()).closedCount, 1);
+  assert.equal((await team()).dateCount, 1);
+  assert.equal((await team(8)).activeCount, undefined);
   assert.equal((await team(3)).staff.length, 1);
   assert.equal(await team(7), null);
   assert.equal((await team(8)).staff.length, 0);

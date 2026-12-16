@@ -116,6 +116,15 @@ IF op_code IN ('team_list','team_change','ledger_list','ledger_change') THEN
    LEFT JOIN jojo_workspace_dev.area_outlets x ON x.location_id=l.id
    LEFT JOIN jojo_workspace_dev.areas a ON a.id=x.area_id AND a.id=ANY(area_ids) WHERE l.id=ANY(branch_ids))
   ) INTO view_data;
+  IF who IN ('owner','hr') THEN
+   SELECT view_data||jsonb_build_object('activeCount',count(*),
+    'closedCount',count(*) FILTER (WHERE l.is_active<>1),
+    'dateCount',count(*) FILTER (WHERE e.birth_date>=e.join_date)) INTO view_data
+    FROM jojo_workspace_dev.employees e JOIN jojo_workspace_dev.locations l ON l.id=e.location_id
+    JOIN jojo_workspace_dev.companies c ON c.id=e.company_id AND c.brand_id=e.brand_id AND c.is_active=1
+    JOIN jojo_workspace_dev.brands b ON b.id=c.brand_id AND b.is_active=1
+    WHERE e.is_active=1 AND c.id=ANY(company_ids) AND b.id=ANY(brand_ids);
+  END IF;
   IF who='owner' THEN
    view_data:=view_data||jsonb_build_object(
     'areas',(SELECT coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name,'code',code,'active',is_active) ORDER BY name,id),'[]')

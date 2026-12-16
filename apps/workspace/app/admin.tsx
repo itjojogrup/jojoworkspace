@@ -122,6 +122,7 @@ export default function Admin({
   tab,
   documents = false,
   extended = false,
+  initialGap = "",
   simulate,
 }: {
   token: string;
@@ -129,6 +130,7 @@ export default function Admin({
   tab: number;
   documents?: boolean;
   extended?: boolean;
+  initialGap?: string;
   simulate?: (body: object) => Data | void;
 }) {
   const [detailStaff, showStaff] = useState<Staff | null>(null);
@@ -143,7 +145,7 @@ export default function Admin({
     active: boolean;
   } | null>(null);
   const [correct, setCorrect] = useState<Item | null>(null);
-  const [view, setView] = useState("Papan");
+  const [view, setView] = useState(initialGap ? "Tabel" : "Papan");
   const [draft, setDraft] = useState("");
   const [hires, setHires] = useState<Hire[]>([]);
   const [hire, chooseHire] = useState<Hire | null>(null);
@@ -155,10 +157,10 @@ export default function Admin({
     [message, notify] = useState(""),
     [target, dropTo] = useState(""),
     [filters, refine] = useState({
-      gap: "",
+      gap: initialGap,
       brandFilter: "",
       locationFilter: "",
-      state: "",
+      state: initialGap ? "true" : "",
     });
   const [action, open] = useState<Action | null>(null),
     [staff, edit] = useState<Staff | null>(null),

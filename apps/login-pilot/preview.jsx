@@ -13,6 +13,7 @@ function Workspace() {
     admin = owner || settings.role === "hr";
   const [busy, wait] = useState(false);
   const [warning, warn] = useState("");
+  const [gap, focusGap] = useState("");
   const [tab, choose] = useState(location.pathname === "/recruitment" ? 2 : 0);
   const menus = [
     "Data karyawan",
@@ -99,6 +100,7 @@ function Workspace() {
       organization={settings.organization}
       role={settings.role}
       select={(i) => {
+        focusGap("");
         choose(i);
         history.replaceState(null, "", i === 2 ? "/recruitment" : "/");
       }}
@@ -136,7 +138,19 @@ function Workspace() {
       {current > teamIndex ? (
         <Ledger key={current} asset={current === teamIndex + 1} onBusy={wait} />
       ) : current === teamIndex ? (
-        <Team owner={owner} onBusy={wait} />
+        <Team
+          owner={owner}
+          onBusy={wait}
+          review={
+            admin
+              ? (value) => {
+                  focusGap(value);
+                  choose(0);
+                  window.scrollTo(0, 0);
+                }
+              : null
+          }
+        />
       ) : current >= adminStart ? (
         <Administration
           key={current}
@@ -171,6 +185,7 @@ function Workspace() {
         <Work key={current} area={areas[current - 4]} role={settings.role} />
       ) : (
         <Admin
+          initialGap={current === 0 ? gap : ""}
           documents={!!JSON.parse(root.dataset.profile).documents}
           extended
           key={current}

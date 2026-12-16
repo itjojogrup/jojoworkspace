@@ -20,3 +20,6 @@ INSERT INTO outlet_companies VALUES(1,1),(2,1),(3,2);
 INSERT INTO employees SELECT id,name,'C'||id,id,brand_id,brand_id,1,1 FROM locations;
 CREATE TABLE assets(id serial primary key,asset_code text unique,name text,category text,serial_number text,notes text,company_id int,assigned_employee_id int,assigned_at date,status text default 'AVAILABLE');
 CREATE TABLE checklist_items(id serial primary key,title text,category text,employee_id int,is_completed int default 0,completed_at timestamp,completed_by int);
+ALTER TABLE employees ADD COLUMN birth_date date, ADD COLUMN join_date date;
+INSERT INTO locations VALUES(4,'Closed',1,0);
+INSERT INTO employees VALUES(4,'Former outlet','C4',4,1,1,1,1,'2026-01-02','2026-01-01');
