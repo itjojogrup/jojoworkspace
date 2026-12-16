@@ -51,7 +51,7 @@ function login(
     `<main class="signin"><div class="welcome"><div class="spark" aria-hidden="true"></div><div><h1>Halo,<br/>Tim JOJO! <span>👋</span></h1><p>Kelola karyawan, rekrutmen, dan operasional dalam satu ruang kerja.</p></div><small>© 2026 JOJO Group</small></div>
 <div class="entry"><div class="wordmark">JOJO Workspace</div>
 
-<div class="credentials"><h2>${activate ? "Aktivasi akun" : "Selamat datang!"}</h2><p>${activate ? "Gunakan kode sekali pakai dari email dan buat kata sandi baru." : "Masuk ke " + (recruitment ? "Recruitment" : "JOJO Workspace") + " dengan akun perusahaan."}</p>
+<div class="credentials"><h2>${activate ? "Aktivasi akun" : "Selamat datang!"}</h2><p>${activate ? "Gunakan kode sekali pakai dari admin dan buat kata sandi baru." : "Masuk ke " + (recruitment ? "Recruitment" : "JOJO Workspace") + " dengan akun perusahaan."}</p>
 ${error ? '<div role="alert">' + esc(error) + "</div>" : ""}
 <form id="login" action="${activate ? "/activate" : "/login"}" method="post">
 <input type="hidden" name="view" value="${recruitment ? "recruitment" : "hr"}">
@@ -120,6 +120,10 @@ function redirect(token = "", rec = false) {
 }
 
 const requirements = {
+  admin_directory: "",
+  admin_audit: "page",
+  admin_user: "verb reason",
+  admin_access: "entity verb permission reason",
   hire_candidates: "",
   employee_profile: "id revision",
   read: "",
@@ -218,7 +222,11 @@ export default {
             !(await protectEmployee(body, env))
           )
             return api(null, 400);
+          const inviteCode = body.action === "admin_user" && ["invite", "renew"].includes(body.verb)
+            ? hex(crypto.getRandomValues(new Uint8Array(16))) : "";
+          if (inviteCode) body.invite = await digest(inviteCode);
           const result = await call(env, hash, body);
+          if (inviteCode && result?.ok) return api({ok:true, inviteCode});
           if (result) return api(result);
           return api(
             null,

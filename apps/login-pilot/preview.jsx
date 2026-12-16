@@ -2,6 +2,7 @@ import { render } from "preact";
 import { useState } from "preact/hooks";
 import Work, { areas, areaName, Switches } from "../workspace/app/work";
 import WorkspaceShell, { SignOut } from "../workspace/app/workspace-shell";
+import Administration, { adminMenus } from "../workspace/app/administration";
 import Admin from "../workspace/app/admin";
 const root = document.querySelector("#preview");
 function Workspace() {
@@ -17,8 +18,10 @@ function Workspace() {
     "Rekrutmen",
     "Pengaturan modul",
     ...areas.map(areaName),
+    ...adminMenus,
   ];
-  const visible = (i) =>
+  const adminStart = 4 + areas.length;
+  const visible = (i) => i >= adminStart ? owner :
     i === 3 ||
     ((admin || areas[i - 4] === "self_service") &&
       settings.active.includes(
@@ -75,7 +78,7 @@ function Workspace() {
         </details>
       }
     >
-      {current === 3 ? (
+      {current >= adminStart ? <Administration key={current} menu={current-adminStart} onBusy={wait}/> : current === 3 ? (
         <>
           <div className="heading">
             <div>

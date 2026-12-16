@@ -2,6 +2,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const icons = {
+  accounts:
+    "M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M16 11l2 2 4-5",
+  roles: "M4 6h16v15H4zM9 3h6v5H9zM8 12h8M8 16h5",
+  rights: "M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 11l3 3 5-5",
+  history: "M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l4 2",
   list: "M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1",
   columns: "M3 4h18v16H3z M9 4v16M15 4v16",
   pin: "M12 22Q4 14 4 9a8 8 0 1 1 16 0q0 5-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
@@ -57,9 +62,16 @@ export function Icon({ name }: { name: Glyph }) {
 const sections: [string, Glyph[]][] = [
   ["Kepegawaian", ["people", "directory", "recruit", "file", "time", "self"]],
   ["Operasional", ["ops", "chart", "training", "finance"]],
-  ["Administrasi", ["data", "settings"]],
+  [
+    "Administrasi",
+    ["data", "accounts", "roles", "rights", "history", "settings"],
+  ],
 ];
 const terms: Partial<Record<Glyph, string>> = {
+  accounts: "akun user sesi undangan",
+  roles: "role jabatan",
+  rights: "permission izin",
+  history: "log aktivitas riwayat",
   people: "hr pegawai mutasi penempatan ktp cv nonaktif resign tanggal lahir",
   data: "brand outlet lokasi jabatan divisi perusahaan cv struktur organisasi master data alasan keluar",
   recruit: "lowongan kandidat pelamar seleksi recruitment onboarding",
@@ -123,8 +135,15 @@ export default function WorkspaceShell({
     "chart",
     "training",
     "self",
+    "accounts",
+    "roles",
+    "rights",
+    "history",
   ];
-  const allowed = (k: Glyph) => keys.includes(k) && visible(keys.indexOf(k));
+  const allowed = (k: Glyph) =>
+    keys.includes(k) &&
+    keys.indexOf(k) < menus.length &&
+    visible(keys.indexOf(k));
   const quick = (
     [
       "people",

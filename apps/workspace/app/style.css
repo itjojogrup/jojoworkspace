@@ -2440,3 +2440,23 @@ td button:not([role="switch"]),
 .ws .ws-sheet-title { gap: 12px; padding-inline: 16px; }
 .ws .ws-sheet-title::before { width: 56px; }
 .ws .ws-sheet-title strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ws .adm code {
+  display: block;
+  padding: 12px;
+  background: #fff4ce;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.ws .adm .master-row details[open] {
+  flex-basis: 100%;
+}
+.ws .adm details button {
+  margin: 6px;
+}
+.ws .adm fieldset > form label {
+  display: block;
+  margin-block: 12px;
+}
+.ws .adm .master-row small {
+  margin-top: 5px;
+}

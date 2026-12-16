@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node test.mjs && node master.test.mjs && node access.test.mjs"
+    "test": "npm run build && node test.mjs && node master.test.mjs && node access.test.mjs && node administration.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

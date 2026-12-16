@@ -9,6 +9,7 @@ try {
   await db.exec(`create schema jojo_workspace_dev; create schema jojo_recruitment_dev;
 set search_path=jojo_workspace_dev;
 create table users(id int);
+create table organization(id uuid primary key);
 create table session_principal(id int,organization_id int,role_code text,enabled bool);
 create table account_session(token_hash bytea, account_id int,expires_at timestamptz);
 create table module_setting(organization_id int,module_code text,enabled bool);
