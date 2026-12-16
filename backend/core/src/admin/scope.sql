@@ -6,7 +6,10 @@ WITH principal AS (
  WHERE s.token_hash=decode($1,'hex') AND s.expires_at>clock_timestamp() AND a.enabled
  FOR SHARE OF s,a,m
 ), auth AS (
- SELECT actor,org FROM principal WHERE enabled AND role_code IN ('owner','hr')
+ SELECT actor,org FROM principal WHERE enabled AND (role_code IN ('owner','hr') OR
+ (role_code='recruiter' AND ($2::text::jsonb)->>'action' IN ('recruitment_read','job','stage')
+ AND EXISTS (SELECT FROM jojo_workspace_dev.hr_recruiter h JOIN jojo_recruitment_dev.recruiters rr ON rr.id=h.recruiter_id
+ WHERE h.account_id=principal.actor AND h.organization_id=principal.org AND rr.active=1)))
 ), input AS (SELECT $2::text::jsonb AS d),
 brands AS (
  SELECT b.id,b.name,b.code FROM jojo_workspace_dev.brands b
@@ -57,7 +60,7 @@ brands AS (
  ],NULL) gaps
  FROM jojo_workspace_dev.employees e JOIN companies c ON c.id=e.company_id AND c.brand_id=e.brand_id
  JOIN jojo_workspace_dev.locations outlet ON outlet.id=e.location_id
- CROSS JOIN principal a
+ CROSS JOIN principal a WHERE a.role_code IN ('owner','hr')
 ), destination AS (
  SELECT c.brand_id,c.id company_id,l.id location_id,p.id position_id
  FROM companies c JOIN jojo_workspace_dev.locations l ON l.brand_id=c.brand_id

@@ -21,13 +21,20 @@ function Workspace() {
     ...adminMenus,
   ];
   const adminStart = 4 + areas.length;
-  const visible = (i) => i >= adminStart ? owner :
+  const workAreas = {
+    operations_manager: ["operations","performance","attendance"],
+    area_manager: ["operations","performance","attendance"],
+    outlet_supervisor: ["operations","performance","attendance"],
+    payroll: ["finance"], finance: ["finance"], training: ["training"],
+  };
+  const visible = (i) => i >= adminStart ? owner || (settings.role === "auditor" && i === adminStart + 3) :
     i === 3 ||
-    ((admin || areas[i - 4] === "self_service") &&
+    ((admin || (settings.role === "recruiter" && i === 2) || areas[i - 4] === "self_service" || workAreas[settings.role]?.includes(areas[i - 4])) &&
       settings.active.includes(
         i === 2 ? "recruitment" : i < 2 ? "hr" : areas[i - 4],
       ));
-  const current = visible(tab) ? tab : 3;
+  const fallback = menus.findIndex((_, i) => i !== 3 && visible(i));
+  const current = visible(tab) ? tab : settings.role === "auditor" ? adminStart + 3 : fallback < 0 ? 3 : fallback;
   async function change(id) {
     if (!owner || busy) return;
     wait(true);

@@ -131,6 +131,7 @@ export default function Admin({
   extended?: boolean;
   simulate?: (body: object) => Data | void;
 }) {
+  const [detailStaff, showStaff] = useState<Staff | null>(null);
   const [category, setCategory] = useState<Action>("brand");
   const [lookup, setLookup] = useState("");
   const [archived, setArchived] = useState<Item[] | null>(null);
@@ -527,6 +528,23 @@ export default function Admin({
         ]);
   return (
     <section className="hr">
+      {detailStaff && data && (
+        <dialog className="jj-person" ref={el=>{if(el && !el.open) el.showModal()}} aria-labelledby="jj-person-name" onClose={()=>showStaff(null)}>
+          <small>{detailStaff.code} · {detailStaff.active ? "Aktif" : "Nonaktif"}</small>
+          <h2 id="jj-person-name">{detailStaff.name}</h2>
+          <dl>
+            {[
+              ["Brand", name(data.brands,detailStaff.brand_id!)],
+              ["CV", name(data.companies,detailStaff.company_id)],
+              ["Outlet", detailStaff.outlet_name || name(data.locations,detailStaff.location_id)],
+              ["Jabatan", name(data.positions,detailStaff.position_id)],
+              ["Tanggal masuk", detailStaff.join_date || "Belum diisi"],
+              ["Perlu ditinjau",detailStaff.gaps?.join(" · ") || "Tidak ada penanda"]
+            ].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+          <form method="dialog"><button>Tutup</button></form>
+        </dialog>
+      )}
       <fieldset disabled={busy}>
         <div className="heading">
           <div>
@@ -1284,6 +1302,7 @@ export default function Admin({
                                 )}
                               </div>
                             </dl>
+                            <button onClick={()=>showStaff(s)}>Detail karyawan</button>
                             {s.active && (
                               <div className="staff-actions">
                                 <button onClick={() => start("edit", s)}>
@@ -1352,6 +1371,7 @@ export default function Admin({
                             </span>
                           </td>
                           <td>
+                            <button onClick={()=>showStaff(s)}>Detail karyawan</button>
                             {s.active && (
                               <>
                                 <button onClick={() => start("edit", s)}>
@@ -1646,6 +1666,12 @@ export default function Admin({
                       <small>
                         {archived ? "Arsip · ID " + i.id : relation(i)}
                       </small>
+                      <details className="jj-detail">
+                        <summary>Lihat detail</summary>
+                        <b>{labels[category]} · ID {i.id}</b>
+                        <p>{i.name} · {archived ? "Diarsipkan" : "Aktif"}</p>
+                        {!archived && <p>{relation(i)}</p>}
+                      </details>
                     </div>
                     {documents &&
                       owner &&
@@ -1657,7 +1683,7 @@ export default function Admin({
                       )}
                     {extended && owner && (
                       <button onClick={() => inspectMaster(i)}>
-                        {archived ? "Pulihkan" : "Cek dampak"}
+                        {archived ? "Pulihkan" : "Cek dampak arsip"}
                       </button>
                     )}
                     {extended && !archived && (
@@ -1731,6 +1757,12 @@ export default function Admin({
                             {c.offer_status || "Belum ada penawaran"} ·{" "}
                             {c.link_state}
                           </small>
+                          <details className="jj-detail">
+                            <summary>Lihat detail</summary>
+                            <b>Lamaran #{c.id} · {titles[i]}</b>
+                            <p>{c.name} · {c.title}</p>
+                            <p>{c.offer_status || "Belum ada penawaran"} · {c.link_state}</p>
+                          </details>
                           {data.canRecruit && next[c.stage] && (
                             <button onClick={() => start("stage", null, c)}>
                               Ubah tahap

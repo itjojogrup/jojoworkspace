@@ -2460,3 +2460,17 @@ td button:not([role="switch"]),
 .ws .adm .master-row small {
   margin-top: 5px;
 }
+
+.hr .jj-detail {min-width:0; max-width:100%; margin:10px 0; overflow-wrap:anywhere}
+.hr .jj-detail summary {cursor:pointer; font-weight:650; color:#a7131b; padding:6px 0}
+.hr .jj-detail[open] {background:#fefefe; padding:10px 14px; border:1px solid #dce0e6; border-left:4px solid #39bfe7; border-radius:12px}
+.hr .jj-detail[open] summary {margin-bottom:8px; border-bottom:1px solid #e8ebef}
+.hr .jj-detail p {white-space:pre-wrap; margin:6px 0; font-size:13px; line-height:1.55}
+.hr .jj-archive .lane {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
+.hr .jj-archive h3 {grid-column:1/-1}
+.ws dialog.jj-person {width:min(440px,92vw);max-height:88dvh;overflow:auto;border:1px solid #292d36;border-radius:20px;padding:24px;margin:auto;background:#fefefe;color:#222632;box-shadow:4px 5px 0 #292d36;overflow-wrap:anywhere}
+.jj-person::backdrop {background:#1e243560}
+.jj-person dl>div {display:grid;grid-template-columns:38% 1fr;gap:10px;border-top:1px solid #e3e5ea;padding:12px 0}
+.jj-person dd {margin:0;font-weight:600}
+.jj-person dt {color:#596271}
+.jj-person form {display:flex;justify-content:end}

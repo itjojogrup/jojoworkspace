@@ -94,6 +94,7 @@ export default function Work({
   simulate?: (body: RequestFields) => { items?: Item[] };
 }) {
   const types: Record<string, string> = kinds[area];
+  const [archive, setArchive] = useState(false);
   const [editing, edit] = useState<Item | null>(null);
   const [items, set] = useState<Item[]>([]),
     [kind, select] = useState(""),
@@ -132,7 +133,7 @@ export default function Work({
     wait(true);
     report("");
     set([]);
-    request({ action: "work_list", page: String(page) }, ac.signal)
+    request({ action: "work_list", archive: archive ? "yes" : "no", page: String(page) }, ac.signal)
       .then((r) => {
         if (!ac.signal.aborted) set(r.items);
       })
@@ -143,7 +144,7 @@ export default function Work({
         if (!ac.signal.aborted) wait(false);
       });
     return () => ac.abort();
-  }, [area, page, tick, token, role]);
+  }, [area, page, tick, token, role, archive]);
   async function submit(fields: RequestFields) {
     if (busy) return;
     wait(true);
@@ -180,7 +181,8 @@ export default function Work({
                 : "Kelola pengajuan dan tindak lanjut. Persetujuan memerlukan peninjau lain."}
             </p>
           </div>
-          {!kind && (
+          {!kind && <button aria-pressed={archive} onClick={()=>{setArchive(!archive);go(0);refine("")}}>{archive ? "Kembali ke papan" : "Arsip saya"}</button>}
+          {!kind && !archive && (
             <button
               className="save"
               onClick={() => select(filter || Object.keys(types)[0])}
@@ -321,7 +323,7 @@ export default function Work({
               <p>Memuat…</p>
             ) : (
               <>
-                <div className="metrics">
+                {!archive && <div className="metrics">
                   {Object.entries(lanes).map(([state, label]) => (
                     <div key={state}>
                       {label}
@@ -331,10 +333,11 @@ export default function Work({
                       <small>Halaman {page + 1}</small>
                     </div>
                   ))}
-                </div>
-                <h2>Papan pengajuan</h2>
-                <div className="board">
-                  {Object.entries(lanes).map(([state, label]) => (
+                </div>}
+                <h2>{archive ? "Arsip draf saya" : "Papan pengajuan"}</h2>
+                {!visible.length && <p>{archive ? "Tidak ada draf di arsip ini." : "Belum ada pengajuan yang cocok."}</p>}
+                <div className={archive ? "jj-archive" : "board"}>
+                  {Object.entries(lanes).filter(([state]) => !archive || state==="draft").map(([state, label]) => (
                     <div key={state} className="lane">
                       <h3>{label}</h3>
                       {visible
@@ -355,8 +358,16 @@ export default function Work({
                                 %
                               </p>
                             )}
-                            {x.note && <p>{x.note}</p>}
-                            {state === "draft" && x.mine && (
+                            <details className="jj-detail">
+                              <summary>Lihat detail</summary>
+                              <b>{archive ? "Diarsipkan" : label} · Versi {x.revision}</b>
+                              <p>{x.mine ? "Pengajuan saya" : "Pengajuan tim"}</p>
+                              <p>Untuk {x.scope} · Tenggat {x.due}</p>
+                              <p>{x.note || "Tanpa catatan"}</p>
+                              {x.target && <p>Target {x.target} · Realisasi {x.actual}</p>}
+                            </details>
+                            {archive && x.mine && <button onClick={()=>move(x,"restore")}>Pulihkan draf</button>}
+                            {!archive && state === "draft" && x.mine && (
                               <>
                                 <button
                                   onClick={() => {
@@ -366,6 +377,7 @@ export default function Work({
                                 >
                                   Edit draf
                                 </button>{" "}
+                                <button onClick={() => {if(window.confirm("Pindahkan draf “"+x.title+"” ke Arsip saya? Draf dapat dipulihkan.")) move(x,"archived")}}>Hapus draf</button>{" "}
                                 <button onClick={() => move(x, "review")}>
                                   Ajukan
                                 </button>

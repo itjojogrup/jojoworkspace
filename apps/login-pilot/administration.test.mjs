@@ -10,7 +10,7 @@ const token=n=>String(n).repeat(64);
 try {
  await db.exec(`create schema jojo_workspace_dev;set search_path=jojo_workspace_dev;
  create table organization(id uuid primary key default gen_random_uuid(),name text);
- create table roles(id serial primary key,code text,name text);
+ create table roles(id serial primary key,code text unique,name text,is_system int);
  create table users(id serial primary key,name text, email text unique,role_id int,organization_id uuid,account_uuid uuid default gen_random_uuid(),password_hash text,invite_digest text,invite_until timestamptz,last_login_at timestamp,is_active int,session_version int default 0,failed int,locked_until timestamptz);
  create view session_principal as select account_uuid id,organization_id,email,r.code role_code,is_active=1 enabled from users u join roles r on r.id=u.role_id;
  create table account_session(token_hash bytea,account_id uuid,expires_at timestamptz);
@@ -18,6 +18,9 @@ try {
  create table module_audit(organization_id uuid,revision bigint,actor_id uuid,recorded_at timestamptz);
  create table work_event(item_id uuid,revision int,actor uuid,state text,recorded_at timestamptz);
  create table work_item(id uuid,organization_id uuid);
+ create schema jojo_recruitment_dev;
+ create table jojo_recruitment_dev.recruiters(id serial primary key,email text unique,password_hash text,role text,active int);
+ create table hr_recruiter(account_id uuid primary key,organization_id uuid,recruiter_id int);
  insert into roles(code,name) values('owner','Owner'),('hr','HR'),('area_manager','Area');
  insert into organization(name) values('A'),('B');
  insert into users(name,email,role_id,organization_id,is_active,password_hash)
@@ -70,6 +73,53 @@ try {
  assert.equal(log.events.length,8);
  assert.equal(JSON.stringify(log).includes(inviteCode),false);
  assert.equal((await call(3,'admin_audit',{page:'0'})).events.length,0);
+ await db.exec(`
+ INSERT INTO roles(code,name) VALUES('operations_manager','Manager'),('outlet_supervisor','Supervisor');
+ CREATE TABLE module_setting(organization_id uuid,module_code text,enabled bool);
+ INSERT INTO module_setting SELECT id,x,true FROM organization,unnest(array['operations','attendance','training','finance','performance','self_service']) x;
+ ALTER TABLE work_item ALTER COLUMN id SET DEFAULT gen_random_uuid(),ADD COLUMN module_code text, ADD COLUMN kind text, ADD COLUMN title text, ADD COLUMN scope text, ADD COLUMN due date, ADD COLUMN note text, ADD COLUMN target numeric, ADD COLUMN actual numeric, ADD COLUMN author uuid, ADD COLUMN revision int default 1, ADD COLUMN state text default 'draft', ADD COLUMN updated_at timestamptz default now();`);
+ const upgrade=readFileSync(new URL('./roles-upgrade.sql',import.meta.url),'utf8');
+ await db.exec(upgrade);await db.exec(upgrade);
+ assert.equal((await call(1,'admin_directory')).roles.length,12);
+ assert.ok(await call(1,'admin_user',{verb:'rename',id:String(renewed.id),version:(await user("New")).version,name:"Test rename",reason:"QA test"}));
+ assert.ok(await user('Test rename'));
+ for(const [i,role] of ['finance','auditor','training','staff','area_manager','payroll','recruiter','it_admin'].entries()){
+  const n=i+4;
+  await db.query("insert into users(name,email,role_id,organization_id,is_active,password_hash) select code,code||'@example.invalid',roles.id,o.id,1,'!test' from roles,organization o where o.name='A' and code=$1",[role]);
+  await db.query("insert into account_session select decode($1,'hex'),account_uuid,now()+interval '1 hour' from users where name=$2",[sha(token(n)),role]);
+  assert.equal(await call(n,'admin_directory'),null);
+  assert.ok(await call(n,'work_list',{module:'self_service'}));
+  for(const module of ['operations','training','finance','attendance','performance']){
+   const allowed=role==='area_manager'?['operations','attendance','performance'].includes(module):role==='training'?module==='training':['finance','payroll'].includes(role)&&module==='finance';
+   assert.equal(!!await call(n,'work_list',{module}),allowed);
+  }
+ }
+ assert.ok(await change(await user('recruiter'),'assign_recruiter'));
+ assert.equal((await user('recruiter')).assigned,true);
+ assert.equal(await change(await user('recruiter'),'assign_recruiter'),null);
+ assert.equal(await change(await user('staff'),'assign_recruiter'),null);
+ const audit=await call(5,'admin_audit',{page:"0"});
+ assert.ok(audit.events.length && audit.events.every(x=>x.actor==='Internal'&&x.note===null));
+ const draft={module:'finance',kind:'period',title:'A',scope:'B',due:'2027-01-01'};
+ const {id}=await call(4,'work_create',draft);
+ const move=(n,revision,to)=>call(n,'work_move',{module:'finance',id,revision,to});
+ const list=async(n,archive='no')=>(await call(n,'work_list',{module:'finance',archive})).items;
+ assert.equal((await list(9)).length,0);
+ assert.equal(await move(9,1,'archived'),null);
+ assert.ok(await call(4,'work_edit',{...draft,id,revision:1,title:'C'}));
+ assert.equal(await move(4,1,'archived'),null);
+ assert.ok(await move(4,2,'archived'));
+ assert.equal((await list(4)).length,0);
+ assert.equal((await list(4,'yes'))[0].title,'C');
+ assert.equal(await move(4,3,'review'),null);
+ assert.equal(await call(4,'work_edit',{...draft,id,revision:3}),null);
+ assert.ok(await move(4,3,'restore'));
+ assert.ok(await move(4,4,'review'));
+ assert.equal(await move(4,5,'archived'),null);
+ assert.equal(await move(4,5,'approved'),null);
+ assert.ok(await move(1,5,'approved'));
+ assert.ok(await call(1,'admin_access',{...rights,entity:'finance',permission:'submit'}));
+ assert.equal(await call(4,'work_create',draft),null);
  console.log("Administration isolation, roles, sessions, restrictions, invites and audit passed");
 } catch(e){console.error(e.message,e.where?.slice(0,220),e.stack?.split('\n').filter(x=>x.includes('test.mjs')).slice(0,2));process.exitCode=1}
 finally{await db.close()}

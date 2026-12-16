@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 export const adminMenus = ["Pengguna", "Peran", "Hak akses", "Log audit"];
 const intro = [
   "Kelola undangan, peran, status dan sesi akun internal.",
-  "Lihat anggota dan tanggung jawab lima peran sistem.",
+  "Lihat anggota dan tanggung jawab setiap peran sistem.",
   "Batasi tindakan setiap peran di organisasi ini. Aturan modul dan persetujuan tetap berlaku.",
   "Telusuri perubahan administrasi, HR, modul dan pengajuan.",
 ];
@@ -18,6 +18,7 @@ type User = {
   version: string;
   last: string | null;
   sessions: number;
+  assigned?: boolean;
 };
 type Role = { name: string; code: string; blocked: string[] };
 type Entry = {
@@ -38,6 +39,8 @@ const permissions: Record<string, string> = {
 };
 const verbs: Record<string, string> = {
   invite: "Undang pengguna",
+  assign_recruiter: "Tugaskan rekrutmen",
+  rename: "Edit nama",
   renew: "Buat kode baru",
   cancel: "Batalkan undangan",
   role: "Ubah peran",
@@ -52,6 +55,7 @@ const events: Record<string, string> = {
   approved: "Disetujui",
   done: "Selesai",
   review: "Ditinjau",
+  archived: "Draf diarsipkan",
   draft: "Draf",
   create: "Tambah karyawan",
   edit: "Edit karyawan",
@@ -241,6 +245,10 @@ export default function Administration({
                 organisasi.
               </p>
             )}
+            {change.verb==="assign_recruiter" && <p>Buat profil rekrutmen untuk akun ini. Pengguna akan dapat melihat kandidat dan mengelola seleksi di organisasi ini. Email yang sudah terdaftar tidak akan ditautkan otomatis.</p>}
+            {change.verb === "rename" && (
+              <label>Nama pengguna<input required name="name" defaultValue={change.user?.name} maxLength={120}/></label>
+            )}
             {change.verb === "invite" && (
               <>
                 <label>
@@ -270,7 +278,7 @@ export default function Administration({
                 </label>
                 <p>
                   HR dapat membaca data karyawan lintas outlet di organisasi
-                  ini. Manajer dan supervisor hanya memiliki layanan mandiri.
+                  ini. Manajer dan supervisor hanya melihat pengajuan milik sendiri.
                   Perubahan peran mencabut sesi dan membatalkan kode lama.
                 </p>
               </>
@@ -316,9 +324,13 @@ export default function Administration({
                   <small>
                     {u.email} · {title(u.role)}
                   </small>
-                  <small>
-                    Login terakhir · {date(u.last)} · {u.sessions} sesi aktif
-                  </small>
+                  <details className="jj-detail">
+                    <summary>Detail akun</summary>
+                    <b>{title(u.role)} · {u.status}</b>
+                    <p>Login terakhir · {date(u.last)}</p>
+                    <p>{u.sessions} sesi aktif · ID {u.id}</p>
+                    <p>{roles.find(r=>r.code===u.role)?.blocked.length || 0} pembatasan peran</p>
+                  </details>
                 </div>
                 <span className={u.status === "Aktif" ? "green" : "badge"}>
                   {u.status}
@@ -326,6 +338,8 @@ export default function Administration({
                 {u.role !== "owner" && !u.self && (
                   <details>
                     <summary>Kelola</summary>
+                    {u.role==="recruiter" && u.status==="Aktif" && !u.assigned && <button onClick={()=>start({user:u,verb:"assign_recruiter"})}>Tugaskan rekrutmen</button>}
+                    <button onClick={() => start({user:u,verb:"rename"})}>Edit nama</button>
                     {(u.status === "Aktif"
                       ? ["role", "revoke", "disable"]
                       : u.status === "Nonaktif"
@@ -359,7 +373,15 @@ export default function Administration({
                       ? "Pengaturan organisasi, administrasi akun, dokumen privat dan persetujuan."
                       : r.code === "hr"
                         ? "HR lintas outlet, rekrutmen sesuai penugasan dan pengajuan. Persetujuan keuangan oleh Owner."
-                        : "Pengajuan pribadi sesuai modul aktif. Akses tim dan outlet belum diaktifkan."}
+                        : ({
+                            finance: "Persiapan dan verifikasi penggajian sendiri. Persetujuan oleh Owner.",
+                            payroll: "Pengajuan periode dan perubahan gaji sendiri. Tanpa akses pembayaran.",
+                            auditor: "Baca log organisasi tanpa nama pelaku dan catatan privat.",
+                            recruiter: "Lowongan dan seleksi sesuai penugasan rekrutmen aktif. Tanpa akses data karyawan.",
+                            training: "Rencana dan evaluasi pelatihan milik sendiri.",
+                            it_admin: "Layanan mandiri dan tampilan status modul. Pengaturan tetap dikelola Owner.",
+                            staff: "Permohonan cuti dan surat pribadi."
+                          } as Record<string,string>)[r.code] || "Laporan, kinerja, absensi dan pengajuan pribadi. Akses tim belum aktif."}
                   </p>
                   <small>
                     {
@@ -407,7 +429,7 @@ export default function Administration({
               Object.entries(permissions).map(([key, label]) => {
                 const canEdit =
                   selected !== "owner" &&
-                  (selected === "hr" || key === "submit");
+                  (selected === "hr" || key === "submit" || (selected === "recruiter" && key === "recruit"));
                 const blocked = selectedRole.blocked.includes(key);
                 return (
                   <div className="master-row" key={key}>

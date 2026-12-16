@@ -36,7 +36,7 @@ try {
     await issue(i+1,name);
   const create = module => ({ module, kind: module === "finance" ? "period" : "report",
     title:"QA", scope:"A", due:"2026-12-15", target:"100", actual:"75" });
-  assert.equal(await call(5,"work_create",create("operations")),null);
+  assert.equal(await call(5,"work_create",create("finance")),null);
   const leave = await call(5,"work_create",{...create("self_service"),kind:"leave"});
   const submit = { module:"self_service", id:leave.id, revision:1, to:"review" };
   assert.ok(await call(5,"work_move",submit));
