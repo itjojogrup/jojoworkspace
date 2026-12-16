@@ -134,6 +134,10 @@ export default function Admin({
   simulate?: (body: object) => Data | void;
 }) {
   const [detailStaff, showStaff] = useState<Staff | null>(null);
+  const [detailProfile, setDetailProfile] = useState<{
+    id: number; revision: string; owner: boolean; value?: Profile; error?: boolean;
+  } | null>(null);
+  const [detailTab, setDetailTab] = useState("Pekerjaan");
   const [category, setCategory] = useState<Action>("brand");
   const [lookup, setLookup] = useState("");
   const [archived, setArchived] = useState<Item[] | null>(null);
@@ -235,6 +239,35 @@ export default function Admin({
       });
     return () => controller.abort();
   }, [token, filters, query, page, appPage, version]);
+  useEffect(() => {
+    setDetailProfile(null);
+    setDetailTab("Pekerjaan");
+    if (!detailStaff?.active || !extended) return;
+    const controller = new AbortController();
+    const { id, revision } = detailStaff;
+    request({ action: "employee_profile", id: String(id), revision }, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted)
+          setDetailProfile({ id, revision, owner, value });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setDetailProfile({ id, revision, owner, error: true });
+      });
+    return () => controller.abort();
+  }, [detailStaff, token, owner, extended, version]);
+  const visibleDetail = detailProfile && detailStaff &&
+    detailProfile.id === detailStaff.id &&
+    detailProfile.revision === detailStaff.revision &&
+    detailProfile.owner === owner ? detailProfile : null;
+  function detailValue(key: string) {
+    const value = visibleDetail?.value?.[key];
+    return value === null || value === undefined || value === ""
+      ? "Belum diisi" : String(value);
+  }
+  function detailSaved(key: string) {
+    return visibleDetail?.value?.[key] === true ? "Tersimpan" : "Belum tercatat";
+  }
   async function start(
     a: Action | null,
     s: Staff | null = null,
@@ -531,19 +564,61 @@ export default function Admin({
   return (
     <section className="hr">
       {detailStaff && data && (
-        <dialog className="jj-person" ref={el=>{if(el && !el.open) el.showModal()}} aria-labelledby="jj-person-name" onClose={()=>showStaff(null)}>
-          <small>{detailStaff.code} · {detailStaff.active ? "Aktif" : "Nonaktif"}</small>
+        <dialog className="jj-person" style={{width:"min(680px, 92vw)"}}
+          ref={el=>{if(el && !el.open) el.showModal()}}
+          aria-labelledby="jj-person-name" onClose={()=>showStaff(null)}>
+          <small>Profil karyawan · {detailStaff.code}</small>
           <h2 id="jj-person-name">{detailStaff.name}</h2>
-          <dl>
-            {[
-              ["Brand", name(data.brands,detailStaff.brand_id!)],
-              ["CV", name(data.companies,detailStaff.company_id)],
-              ["Outlet", detailStaff.outlet_name || name(data.locations,detailStaff.location_id)],
-              ["Jabatan", name(data.positions,detailStaff.position_id)],
-              ["Tanggal masuk", detailStaff.join_date || "Belum diisi"],
-              ["Perlu ditinjau",detailStaff.gaps?.join(" · ") || "Tidak ada penanda"]
-            ].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-          </dl>
+          <p><span className={detailStaff.active ? "green" : "badge"}>
+            {detailStaff.active ? "Aktif" : "Nonaktif"}
+          </span></p>
+          <div className="view-tabs" role="group" aria-label="Bagian profil">
+            {["Pekerjaan", ...(extended && detailStaff.active
+              ? ["Kontak", "Pribadi", ...(owner ? ["Dokumen & identitas"] : [])]
+              : [])].map(t => (
+              <button type="button" key={t} aria-pressed={detailTab === t}
+                onClick={()=>setDetailTab(t)}>{t}</button>
+            ))}
+          </div>
+          {detailTab === "Pekerjaan" ? (
+            <dl>
+              {[
+                ["Kode karyawan", detailStaff.code],
+                ["Brand", name(data.brands,detailStaff.brand_id!)],
+                ["Perusahaan / CV", name(data.companies,detailStaff.company_id)],
+                ["Outlet", detailStaff.outlet_name || name(data.locations,detailStaff.location_id)],
+                ["Divisi", name(data.divisions,data.positions.find(p=>p.id===detailStaff.position_id)?.division_id ?? 0)],
+                ["Jabatan", name(data.positions,detailStaff.position_id)],
+                ["Tanggal masuk", detailStaff.join_date || "Belum diisi"],
+                ["Penempatan", detailStaff.outlet_active === false ? "Outlet nonaktif" : "Lihat data outlet"],
+                ["Perlu ditinjau",detailStaff.gaps?.join(" · ") || "Tidak ada penanda"]
+              ].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+          ) : !visibleDetail ? (
+            <p role="status">Memuat profil sesuai hak akses…</p>
+          ) : visibleDetail.error || !visibleDetail.value ? (
+            <p role="alert">Profil tambahan tidak tersedia. Periksa akses atau muat ulang daftar.</p>
+          ) : (
+            <dl>
+              {(detailTab === "Kontak" ? [
+                ["Nomor HP",detailValue("phone")], ["Email",detailValue("email")],
+                ["Alamat domisili",detailValue("address_current")], ["Alamat KTP",detailValue("address_ktp")]
+              ] : detailTab === "Pribadi" ? [
+                ["Tempat lahir",detailValue("birth_place")], ["Tanggal lahir",detailValue("birth_date")],
+                ...(owner ? [
+                  ["Agama",detailValue("religion")], ["Golongan darah",detailValue("blood_type")],
+                  ["Status pernikahan",detailValue("marital_status")], ["Nama ibu kandung",detailValue("mother_name")],
+                  ["Jumlah anak",detailValue("children_count")]
+                ] : [])
+              ] : owner && detailTab === "Dokumen & identitas" ? [
+                ["KTP",detailValue("ktp_source")], ["CV",detailValue("cv_source")],
+                ["NIK",detailSaved("nik_saved")], ["NPWP",detailSaved("npwp_saved")],
+                ["Bank",detailValue("bank_name")], ["Rekening",detailSaved("account_saved")]
+              ] : []).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+          )}
+          {detailTab === "Dokumen & identitas" && owner && <p><small>Nomor identitas dan rekening tidak ditampilkan. Status berkas bukan bukti verifikasi dokumen.</small></p>}
+          {!detailStaff.active && <p><small>Profil tambahan nonaktif belum tersedia melalui API ini.</small></p>}
           <form method="dialog"><button>Tutup</button></form>
         </dialog>
       )}
