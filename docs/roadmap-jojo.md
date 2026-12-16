@@ -1,7 +1,18 @@
 # JOJO Workspace · Tahapan implementasi
-Pembaruan 15 Desember 2026. Fokus rilis pertama adalah aplikasi Cloudflare dan dua skema Neon yang sudah dipakai JOJO Group. Tanda centang berarti tersedia dengan cakupan yang disebutkan. Uji pemakaian oleh HR dicatat terpisah.
+Pembaruan 16 Desember 2026. Fokus rilis pertama adalah aplikasi Cloudflare dan dua skema Neon yang sudah dipakai JOJO Group. Tanda centang berarti tersedia dengan cakupan yang disebutkan. Uji pemakaian oleh HR dicatat terpisah.
 
 [Checklist pelaksanaan dan kriteria selesai](todo-jojo.md)
+
+## Posisi 16 Desember 2026
+
+**Penggunaan terbatas.** Tahap 0 belum lulus. Pengerjaan paralel sudah mencapai tahap 1, 2 dan sebagian tahap 9. Urutan prioritas dan bukti ada di [checklist](todo-jojo.md). Delapan modul aktif menyediakan 18 pilihan menu untuk Owner. Struktur organisasi, inventaris dan checklist karyawan mengikuti sakelar HR.
+
+| Sudah tersedia di Workspace | Masih perlu dituntaskan |
+|---|---|
+| Struktur organisasi, area, pemetaan outlet, tautan akun dan atasan langsung | Pengisian data oleh Owner dan HR, jam buka, shift, persetujuan berjenjang |
+| Direktori tim sesuai cakupan dan pintasan dua filter kualitas data | Pembatasan laporan dan ekspor, uji pengguna lintas outlet |
+| Inventaris per CV dan pencatatan penanggung jawab | Bukti serah terima, kerusakan, rekonsiliasi saat keluar |
+| Checklist onboarding dan offboarding per orang | Checklist operasional per outlet, penjadwalan, bukti dan tindak lanjut |
 
 ## 0. Keamanan, pencadangan dan pemulihan · P0
 
@@ -48,23 +59,24 @@ P0 mencakup tahap 0–3 dan verifikasi akhir tahap 11. P1 mencakup tahap 4–7. 
 
 ## Tahap 2 · Peran dan hak akses (P0)
 
-**Kondisi Neon pada 15 Desember 2026.** Workspace memiliki lima peran sistem dan satu akun internal aktif (Owner). Tabel `permissions`, `role_permissions` dan `workspace_role_grants` masih kosong. Pemeriksaan akses yang ada berjalan melalui kode dan fungsi database. Ada 44 jabatan aktif di `positions`. Jabatan digunakan untuk struktur kerja dan tidak otomatis memberikan hak aplikasi.
+**Akses aktual pada 16 Desember 2026.** Dua belas peran tersedia, satu akun Owner aktif. Belum ada penugasan wilayah di produksi. Jabatan karyawan tidak memberi hak aplikasi. Menu disaring di aplikasi dan permintaan diperiksa kembali oleh fungsi Neon `web_call`. Pengaturan hak akses membatasi tindakan dasar melalui `workspace_role_blocks`. Cakupan baru melalui `workspace_role_grants` hanya berlaku pada direktori tim. Katalog izin lintas modul dan pengujian penerimaan masih terbuka.
 
-**Target yang perlu disetujui Owner dan HR.** Pertahankan lima peran yang ada. Evaluasi enam tambahan berikut melalui [tugas 2.10–2.19](todo-jojo.md#rbac-jojo). Kolom akses adalah rancangan untuk diuji.
-
-| Peran | Status di Workspace | Usulan cakupan dan batas |
+| Peran | Yang dapat digunakan saat modul aktif | Batas |
 |---|---|---|
-| Owner | Ada · `owner` | Organisasi sendiri, pengaturan modul dan persetujuan sesuai mandat. Dilarang menyetujui transaksi sendiri. |
-| HR | Ada · `hr` | Data SDM sesuai penugasan. Izin terpisah untuk dokumen privat, gaji dan ekspor. |
-| Manager Operasional | Ada · `operations_manager` | Target, laporan, kehadiran dan pelatihan di unit penugasan. |
-| Manager Area | Ada · `area_manager` | Outlet di area penugasan, termasuk rekap dan peninjauan laporan. |
-| Supervisor Outlet | Ada · `outlet_supervisor` | Tim, jadwal dan laporan outlet yang ditugaskan. |
-| IT Administrator | Usulan | Administrasi teknis dan akun. Tanpa akses otomatis ke KTP, gaji atau pemberian izin kepada diri sendiri. |
-| Finance | Usulan | Payroll dan data minimum yang diperlukan sesuai CV. Pisahkan penyusun dari penyetuju. |
-| Recruiter | Usulan integrasi | Lowongan dan kandidat yang ditugaskan. Tanpa hak HR otomatis. |
-| Trainer | Usulan | Program, peserta dan hasil evaluasi yang ditugaskan. |
-| Employee | Usulan | Profil, pengajuan, absensi, pelatihan dan slip milik sendiri sesuai kebijakan. |
-| Auditor | Usulan | Baca saja dalam cakupan dan masa penugasan. Ekspor memerlukan izin tersendiri. |
+| Owner | Organisasi, pengguna, pengaturan, penempatan, aset, checklist dan persetujuan | Tidak menyetujui pengajuan sendiri |
+| HR | SDM dan direktori organisasi, pengajuan, peninjauan nonkeuangan, rekrutmen sesuai penugasan | Tidak mengatur wilayah atau membuka inventaris dan checklist baru |
+| Manager Operasional | Direktori sesuai brand, CV, area atau outlet | Pengajuan operasional milik sendiri |
+| Manager Area | Direktori area atau outlet yang ditugaskan | Pengajuan operasional milik sendiri |
+| Supervisor Outlet | Direktori outlet yang ditugaskan | Pengajuan operasional milik sendiri |
+| Finance | Persiapan dan verifikasi payroll milik sendiri | Tidak membayar gaji |
+| Payroll | Persiapan periode dan perubahan gaji milik sendiri | Tidak menghitung atau menerbitkan slip |
+| Recruiter | Rekrutmen dengan profil aktif yang ditautkan Owner | Tanpa direktori karyawan |
+| Training | Rencana dan evaluasi pelatihan milik sendiri | Tanpa penerbitan sertifikat |
+| Auditor | Log organisasi dengan nama pelaku dan catatan disembunyikan | Tanpa ekspor atau hak pengelolaan |
+| IT Administrator | Status modul dan layanan mandiri | Tidak otomatis mendapat hak Owner |
+| Staff/Karyawan | Cuti dan surat pribadi | Belum ada saldo cuti atau slip |
+
+Semua peran dapat mengajukan permohonan pribadi bila layanan mandiri aktif dan pengajuan tidak dibatasi. Tiga peran operasional dapat mengajukan laporan, kinerja serta absensi sendiri. Tanpa penugasan, direktori manajer dan supervisor kosong. Penonaktifan atau perubahan peran mencabut cakupan lama.
 
 Di `jojo_recruitment_dev.recruiters`, nilai yang diizinkan adalah `ADMIN` dan `RECRUITER`. Ada satu perekrut aktif saat pemeriksaan. Verifikasi pemetaan melalui `hr_recruiter`. Jangan menyamakan ADMIN rekrutmen dengan Owner Workspace.
 

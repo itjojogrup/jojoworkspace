@@ -1,16 +1,38 @@
 # JOJO Workspace · Checklist menuju penggunaan operasional
 
-Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama adalah aplikasi Cloudflare, portal kandidat dan dua skema Neon yang sudah dipakai. Status awal mengacu pada [versi aplikasi yang diperiksa](https://github.com/itjojogrup/jojoworkspace/commit/befe89beb525b06e94f83df8e228a4055005e9b2).
+Diperbarui 16 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama adalah aplikasi Cloudflare, portal kandidat dan dua skema Neon yang sudah dipakai. Status awal mengacu pada [versi aplikasi yang diperiksa](https://github.com/itjojogrup/jojoworkspace/commit/befe89beb525b06e94f83df8e228a4055005e9b2).
 
 **Mulai dari 0.1–0.3 untuk melindungi akun dan 0.6–0.7 untuk memastikan data bisa dipulihkan.** HR dapat menjalankan 1.4 dan 1.5 secara paralel tanpa menebak data atau memindahkan orang secara otomatis. Tuntaskan P0 untuk peran terkait sebelum memperluas akses. Dashboard ringkas menyusul setelah data dasar konsisten.
 
 **Cara memakai daftar ini.** Centang hanya cakupan yang tertulis. Untuk setiap butir yang ditutup, tambahkan tanggal, penanggung jawab, tautan perubahan dan bukti uji tanpa data pribadi. Catat hambatan dan siapa yang perlu memutuskan. Peran di bawah adalah usulan penanggung jawab bisnis. Tim pengembang menangani kode, migrasi, pengujian dan rilis bersama mereka.
 
+## Posisi saat ini · 16 Desember 2026
+
+**Tahap 0 masih terbuka.** Dari 110 butir bernomor 0.1–11.x, 6 sudah dicentang dan 104 masih terbuka, termasuk pekerjaan parsial. Daftar B merangkum kemampuan yang tersedia secara terpisah. Jumlah butir tidak mengukur persentase kesiapan sistem.
+
+| Urutan | Tindakan berikutnya | Penanggung jawab | Bukti selesai |
+|---|---|---|---|
+| 1 | 0.1, 0.4–0.8 · MFA, hak minimum, pembatasan trafik, pemulihan Neon/R2, log dokumen | IT dan Owner | Hasil uji terisolasi dan prosedur pemulihan |
+| 2 | 1.4–1.5 · Tinjau 10 penempatan pada outlet nonaktif dan 8 tanggal lahir yang sama dengan atau setelah tanggal masuk | HR | Keputusan per kasus dengan sumber sah. Kedua kelompok bisa bertumpang tindih |
+| 3 | 1.6 dan 2.1 · Isi area dan atasan, tautkan akun yang telah diverifikasi | Owner dan HR | Daftar area resmi, 39 outlet aktif dipetakan atau diberi alasan pengecualian |
+| 4 | 2.3, 2.14, 2.19 · Uji dua area, pencabutan dan penolakan akses sebelum memperluas pemakaian | IT dan Owner | Bukti uji tiap peran termasuk unduhan dan laporan |
+| 5 | 2.5, 2.8–2.9 · Pusat persetujuan serta migrasi pengajuan umum ke transaksi khusus | Pengembang dan HR | Uji dua pengguna, delegasi, jejak keputusan dan rekonsiliasi |
+| 6 | 3–11 · Siklus karyawan, rekrutmen, absensi, payroll, target, KPI, training, layanan mandiri, analitik dan penerimaan | Pemilik modul | Ikuti kriteria setiap tahap di bawah |
+
+### Rilis 16 Desember · bukti teknis
+
+[Implementasi struktur, aset dan checklist](https://github.com/itjojogrup/jojoworkspace/commit/97bd4868ce6699cb7606ce5a16177294a22435d8) · [Rekonsiliasi direktori dan filter](https://github.com/itjojogrup/jojoworkspace/commit/226330ad5ba50c86831a79ab4dd30cdf3715d996) · [Pengujian database](../apps/login-pilot/administration.test.mjs)
+
+- Neon memuat 413 karyawan aktif. Sebanyak 403 sesuai penempatan outlet aktif. Sepuluh lainnya tetap tersimpan dan dapat ditinjau di Data karyawan. Belum ada pemetaan area, atasan, tautan akun atau pemberian cakupan baru pada saat audit.
+- Versi fungsi Neon `11e0edd02850ca56db03d78aa9c2f956`. Permintaan tanpa sesi valid ke empat operasi baru menghasilkan nol baris. Cloudflare Worker `ea62f6e2-bdd1-49be-95f4-60b74da66cb8` menerima 100% trafik.
+- Pengembang menguji data sintetis dengan PGlite dan Chromium pada lebar 320, 390, 768 dan 1440 piksel. Uji mencakup pembatasan organisasi, perpindahan outlet, pencabutan akses, penolakan atasan melingkar, penyerahan dan pengembalian aset, serta penyelesaian dan pembukaan kembali checklist. Versi baru belum diuji memakai akun bisnis nyata.
+- Untuk instalasi baru dengan skema Workspace lengkap, jalankan [team-schema.sql](../apps/login-pilot/team-schema.sql) sebelum menerapkan ulang gateway. Tabel `hr_area` memetakan area ke organisasi. Jangan menjalankan fixture uji pada produksi.
+
 ## Dasar yang sudah tersedia
 
 - [x] B01 · Login, aktivasi dan pemeriksaan sesi tersedia. Uji otomatis pada aplikasi login lulus.
 - [x] B02 · Owner dapat mengatur modul. Delapan modul aktif di JOJO Group saat pemeriksaan.
-- [x] B03 · Sidebar Owner menampilkan 11 menu, pencarian, grup yang dapat dilipat dan navigasi HP. Uji simulasi pada enam ukuran layar.
+- [x] B03 · Sidebar Owner memuat 18 pilihan saat delapan modul aktif. Pencarian, grup yang dapat dilipat dan navigasi HP tersedia. Tiga menu baru diuji pada empat lebar layar.
 - [x] B04 · Data karyawan menyediakan papan, tabel, ringkasan, pencarian dan filter.
 - [x] B05 · Enam kategori Data Master tersedia bagi Owner dengan pencarian, koreksi nama dan pencatatan alasan.
 - [x] B06 · Outlet baru terhubung ke CV dari brand yang sesuai. Validasi pasangan salah diuji di PostgreSQL simulasi.
@@ -18,6 +40,12 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 - [x] B08 · Form KTP dan CV mendukung tautan eksternal serta unggahan terenkripsi. Uji otomatis dokumen lulus.
 - [x] B09 · Draf lowongan, papan seleksi, perubahan tahap dan titik masuk impor kandidat tersedia.
 - [x] B10 · Alur umum draf, tinjauan, persetujuan dan penyelesaian tersedia melalui `work_item` dan `work_event`.
+- [x] B11 · Pengguna, Peran, Hak akses dan Log audit. Undangan, edit nama, pembatasan tindakan, pencabutan sesi dan penugasan perekrut tersedia.
+- [x] B12 · Kartu detail karyawan, akun, data master, kandidat dan pengajuan. Draf pribadi dapat diarsipkan dan dipulihkan.
+- [x] B13 · Owner dapat membuat, mengubah nama, mengarsipkan dan memulihkan area, memetakan outlet, mengatur atasan dan menautkan akun dengan karyawan.
+- [x] B14 · Direktori tim menurut brand, CV, area atau outlet sesuai peran. Owner dan HR mendapat pintasan untuk meninjau penempatan dan tanggal lahir.
+- [x] B15 · Owner dapat menambah, mengedit, menyerahkan, menerima kembali, mencatat perawatan, mengarsipkan dan memulihkan aset per CV.
+- [x] B16 · Owner dapat menambah, mengedit, menandai selesai, membuka kembali, mengarsipkan dan memulihkan checklist onboarding atau offboarding per karyawan.
 
 <a id="tahap-0"></a>
 
@@ -34,7 +62,7 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 
 - 0.2 — Lima akun sintetis. Supervisor mengajukan cuti, HR meninjau. Pembuat tidak bisa menyetujui sendiri. Laporan dapat dikembalikan dan diperbaiki. Hanya Owner organisasi yang sama bisa menyetujui periode keuangan. Riwayat perubahan diperiksa.
 - 0.3 — Token kedaluwarsa ditolak. Keluar satu perangkat dan semua perangkat diuji. Perubahan peran dan penonaktifan mencabut sesi lama, termasuk setelah aktivasi ulang. Sesi akun lain tetap berlaku. Pemeriksaan ini mendukung 2.1–2.3. Cakupan outlet dan pengelolaan akun lengkap masih terbuka.
-- [ ] Verifikasi rilis oleh administrator. Terapkan ulang fungsi sesuai [panduan gateway](../apps/login-pilot/README.md) sebelum merilis Worker hasil build. Uji pilihan Keluar di dua perangkat dengan akun uji terisolasi. Neon dan Cloudflare belum diverifikasi.
+- [ ] Verifikasi rilis oleh administrator. Terapkan ulang fungsi sesuai [panduan gateway](../apps/login-pilot/README.md) sebelum merilis Worker hasil build. Uji pilihan Keluar di dua perangkat dengan akun uji terisolasi. Versi Neon dan Cloudflare sudah dikonfirmasi 16 Desember. Uji pengguna dua perangkat tetap terbuka.
 
 - [ ] 0.4 · P0 · Tinjau hak akun aplikasi Neon, fungsi dengan hak pemilik, akses Cloudflare dan pembatasan penyimpanan R2. Pastikan akses langsung tanpa izin ditolak.
 - [ ] 0.5 · P0 · Verifikasi cakupan WAF dan pembatasan permintaan pada alamat yang benar-benar dipakai. Uji login, aktivasi, API dan unduhan secara terkendali. Catat kontrol pengganti bila perlu.
@@ -85,8 +113,8 @@ Disusun 15 Desember 2026 untuk [roadmap JOJO](roadmap-jojo.md). Cakupan utama ad
 
 Gunakan [rancangan peran dan cakupan](roadmap-jojo.md#akses-jojo). Owner dan HR memutuskan matriks. Tim teknis mengimplementasikan dan menyertakan bukti uji tanpa data pribadi. Tugas 0.1–0.4 tetap menjadi prasyarat perluasan akses.
 
-- [ ] 2.10 · Dokumentasikan akses aktual lima peran dan jalur pemeriksaan lama. Petakan jabatan ke tanggung jawab bisnis tanpa memberikan izin otomatis.
-- [ ] 2.11 · Putuskan kebutuhan IT Administrator, Finance, Recruiter, Trainer, Employee dan Auditor. Catat persetujuan, penolakan atau penundaan per peran.
+- [ ] 2.10 · Tinjau dokumentasi akses aktual 12 peran dan jalur pemeriksaan lama bersama HR. Petakan jabatan ke tanggung jawab bisnis tanpa memberikan izin otomatis.
+- [x] 2.11 · Tujuh peran tambahan disetujui pengguna dan dibuat pada 16 Desember. Finance, Payroll, Recruiter, Training, Auditor, IT Administrator dan Staff/Karyawan tercatat di Neon. [Implementasi](https://github.com/itjojogrup/jojoworkspace/commit/6cd885174a7cb20df09b529ad4b6bbe91b5c74b8) dan [batas peran](roadmap-jojo.md#akses-jojo). Penetapan akun nyata tetap di tangan Owner.
 - [ ] 2.12 · Susun matriks peran × modul × tindakan × cakupan. Bedakan lihat, buat, ubah, nonaktifkan, setujui, baca data sensitif, unduh, ekspor dan kelola modul.
 - [ ] 2.13 · Isi katalog `permissions` dan pemetaan `role_permissions` dari matriks yang disetujui. Uji migrasi dua kali tanpa duplikasi, pertahankan akses Owner dan siapkan pemulihan.
 - [ ] 2.14 · Kelola penugasan melalui `workspace_role_grants`. Validasi organisasi, brand, CV, area, outlet atau kepemilikan pribadi. Uji perpindahan outlet dan pencabutan penugasan lama.
@@ -186,7 +214,9 @@ Ikuti [kebijakan dokumen](roadmap-jojo.md#dokumen-jojo). HR menetapkan jenis ars
 **Supervisor, HR dan karyawan.**
 
 - [ ] 9.1 · Kelola inventaris, penanggung jawab, serah terima, perpindahan, kerusakan dan pengembalian saat keluar.
+  - [ ] Lengkapi bukti serah terima, laporan kerusakan dan pemeriksaan otomatis saat karyawan keluar. B15 sudah mencatat penanggung jawab dan status.
 - [ ] 9.2 · Buat checklist outlet per jadwal dengan bukti, tugas terlambat dan riwayat penyelesaian.
+  - [ ] Uji checklist onboarding dan offboarding bersama HR. B16 mencatat tugas individu. Checklist operasional outlet dan bukti foto masih terbuka.
 - [ ] 9.3 · Sediakan profil pribadi, pengajuan perubahan, cuti, surat, riwayat status dan akses slip sesuai modul aktif.
 - [ ] 9.4 · Terbitkan pengumuman dan notifikasi sesuai cakupan pengguna. Uji baca, pengiriman ulang tanpa duplikasi dan tautan tujuan.
 - [ ] 9.5 · Beri manajer akses mandiri ke tim, jadwal, antrean persetujuan dan kebutuhan staf. Uji batas area dan pencabutan akses setelah mutasi.
