@@ -314,8 +314,8 @@ export default function WorkspaceShell({
     <div className={"shell ws" + (compact ? " is-compact" : "")}>
       <aside className="ws-side">
         <div className="ws-logo">
-          <strong aria-label="JOJO">J</strong>
-          <span>JOJO Workspace</span>
+          <strong aria-label="JOJO" role="img" />
+          <span>Workspace</span>
         </div>
         <nav aria-label="Navigasi utama">{links(compact)}</nav>
         <div className="ws-account" title={organization}>
