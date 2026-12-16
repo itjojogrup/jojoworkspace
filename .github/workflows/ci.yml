@@ -1,0 +1,52 @@
+name: JOJO Workspace CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jojo-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify / ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: Cloudflare login and HR
+            directory: apps/login-pilot
+          - module: Workspace web
+            directory: apps/workspace
+          - module: Database registry
+            directory: database/tests
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: TypeScript check
+        if: matrix.directory == 'apps/workspace'
+        run: npx tsc --noEmit
+      - name: Next.js build
+        if: matrix.directory == 'apps/workspace'
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
