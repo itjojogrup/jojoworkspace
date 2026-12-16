@@ -2,6 +2,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const icons = {
+  inventory: "M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7 5l9 5",
+  tasks: "M9 5H5v16h14V5h-4M9 3h6v4H9zM8 14l3 3 5-6",
+  team: "M9 3h6v5H9zM12 8v4M5 16v-4h14v4M2 16h6v5H2zM16 16h6v5h-6z",
   accounts:
     "M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M16 11l2 2 4-5",
   roles: "M4 6h16v15H4zM9 3h6v5H9zM8 12h8M8 16h5",
@@ -61,13 +64,19 @@ export function Icon({ name }: { name: Glyph }) {
 }
 const sections: [string, Glyph[]][] = [
   ["Kepegawaian", ["people", "directory", "recruit", "file", "time", "self"]],
-  ["Operasional", ["ops", "chart", "training", "finance"]],
+  [
+    "Operasional",
+    ["ops", "chart", "training", "finance", "inventory", "tasks"],
+  ],
   [
     "Administrasi",
-    ["data", "accounts", "roles", "rights", "history", "settings"],
+    ["data", "team", "accounts", "roles", "rights", "history", "settings"],
   ],
 ];
 const terms: Partial<Record<Glyph, string>> = {
+  inventory: "aset serah terima inventaris perawatan",
+  tasks: "tugas onboarding offboarding checklist",
+  team: "area outlet tim atasan wilayah cakupan struktur organisasi",
   accounts: "akun user sesi undangan",
   roles: "role jabatan",
   rights: "permission izin",
@@ -139,6 +148,9 @@ export default function WorkspaceShell({
     "roles",
     "rights",
     "history",
+    "team",
+    "inventory",
+    "tasks",
   ];
   const allowed = (k: Glyph) =>
     keys.includes(k) &&

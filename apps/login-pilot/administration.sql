@@ -104,6 +104,7 @@ BEGIN
     ELSIF adm_verb='revoke' AND adm_target.is_active=1 THEN
      UPDATE jojo_workspace_dev.users SET session_version=session_version+1 WHERE id=adm_id;
     ELSE RETURN; END IF;
+    IF adm_verb IN ('role','disable') THEN UPDATE jojo_workspace_dev.workspace_role_grants SET is_active=0 WHERE user_id=adm_id AND is_active=1; END IF;
     IF adm_verb NOT IN ('rename','assign_recruiter') THEN
      DELETE FROM jojo_workspace_dev.account_session WHERE account_id=adm_target.account_uuid;
     END IF;

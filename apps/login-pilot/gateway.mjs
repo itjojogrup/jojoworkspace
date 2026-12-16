@@ -50,4 +50,17 @@ const body = branches
       "; RETURN; END IF;",
   )
   .join("\n");
-console.log(read("administration-schema.sql") + "\n" + read("gateway.sql").replace(" -- ADMIN_STATEMENTS", () => read("administration.sql")+"\n -- ADMIN_STATEMENTS").replace("-- ADMIN_STATEMENTS", () => lifecycle(scope) + "\n" + body));
+console.log(
+  read("administration-schema.sql") +
+    "\n" +
+    read("gateway.sql")
+      .replace(
+        " -- ADMIN_STATEMENTS",
+        () =>
+          read("team.sql") +
+          "\n" +
+          read("administration.sql") +
+          "\n -- ADMIN_STATEMENTS",
+      )
+      .replace("-- ADMIN_STATEMENTS", () => lifecycle(scope) + "\n" + body),
+);

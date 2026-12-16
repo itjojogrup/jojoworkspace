@@ -51,6 +51,29 @@ const verbs: Record<string, string> = {
   restore: "Pulihkan",
 };
 const events: Record<string, string> = {
+  admin_area: "Tambah area",
+  admin_rename_area: "Edit area",
+  admin_archive_area: "Arsipkan area",
+  admin_restore_area: "Pulihkan area",
+  admin_place: "Penempatan outlet",
+  admin_report: "Atasan langsung",
+  admin_link: "Tautan akun",
+  admin_grant: "Cakupan direktori",
+  admin_revoke_scope: "Cabut cakupan",
+  admin_asset_add: "Tambah aset",
+  admin_asset_edit: "Edit aset",
+  admin_asset_assign: "Serahkan aset",
+  admin_asset_return: "Pengembalian aset",
+  admin_asset_archive: "Arsipkan aset",
+  admin_asset_restore: "Pulihkan aset",
+  admin_asset_maintenance: "Perawatan aset",
+  admin_asset_ready: "Selesai perawatan",
+  admin_task_add: "Tambah tugas",
+  admin_task_edit: "Edit tugas",
+  admin_task_done: "Selesaikan tugas",
+  admin_task_reopen: "Buka kembali tugas",
+  admin_task_archive: "Arsipkan tugas",
+  admin_task_restore: "Pulihkan tugas",
   module_change: "Perubahan modul",
   approved: "Disetujui",
   done: "Selesai",
@@ -245,9 +268,23 @@ export default function Administration({
                 organisasi.
               </p>
             )}
-            {change.verb==="assign_recruiter" && <p>Buat profil rekrutmen untuk akun ini. Pengguna akan dapat melihat kandidat dan mengelola seleksi di organisasi ini. Email yang sudah terdaftar tidak akan ditautkan otomatis.</p>}
+            {change.verb === "assign_recruiter" && (
+              <p>
+                Buat profil rekrutmen untuk akun ini. Pengguna akan dapat
+                melihat kandidat dan mengelola seleksi di organisasi ini. Email
+                yang sudah terdaftar tidak akan ditautkan otomatis.
+              </p>
+            )}
             {change.verb === "rename" && (
-              <label>Nama pengguna<input required name="name" defaultValue={change.user?.name} maxLength={120}/></label>
+              <label>
+                Nama pengguna
+                <input
+                  required
+                  name="name"
+                  defaultValue={change.user?.name}
+                  maxLength={120}
+                />
+              </label>
             )}
             {change.verb === "invite" && (
               <>
@@ -278,8 +315,9 @@ export default function Administration({
                 </label>
                 <p>
                   HR dapat membaca data karyawan lintas outlet di organisasi
-                  ini. Manajer dan supervisor hanya melihat pengajuan milik sendiri.
-                  Perubahan peran mencabut sesi dan membatalkan kode lama.
+                  ini. Manajer dan supervisor hanya melihat pengajuan milik
+                  sendiri. Perubahan peran mencabut sesi dan membatalkan kode
+                  lama.
                 </p>
               </>
             )}
@@ -326,10 +364,18 @@ export default function Administration({
                   </small>
                   <details className="jj-detail">
                     <summary>Detail akun</summary>
-                    <b>{title(u.role)} · {u.status}</b>
+                    <b>
+                      {title(u.role)} · {u.status}
+                    </b>
                     <p>Login terakhir · {date(u.last)}</p>
-                    <p>{u.sessions} sesi aktif · ID {u.id}</p>
-                    <p>{roles.find(r=>r.code===u.role)?.blocked.length || 0} pembatasan peran</p>
+                    <p>
+                      {u.sessions} sesi aktif · ID {u.id}
+                    </p>
+                    <p>
+                      {roles.find((r) => r.code === u.role)?.blocked.length ||
+                        0}{" "}
+                      pembatasan peran
+                    </p>
                   </details>
                 </div>
                 <span className={u.status === "Aktif" ? "green" : "badge"}>
@@ -338,8 +384,20 @@ export default function Administration({
                 {u.role !== "owner" && !u.self && (
                   <details>
                     <summary>Kelola</summary>
-                    {u.role==="recruiter" && u.status==="Aktif" && !u.assigned && <button onClick={()=>start({user:u,verb:"assign_recruiter"})}>Tugaskan rekrutmen</button>}
-                    <button onClick={() => start({user:u,verb:"rename"})}>Edit nama</button>
+                    {u.role === "recruiter" &&
+                      u.status === "Aktif" &&
+                      !u.assigned && (
+                        <button
+                          onClick={() =>
+                            start({ user: u, verb: "assign_recruiter" })
+                          }
+                        >
+                          Tugaskan rekrutmen
+                        </button>
+                      )}
+                    <button onClick={() => start({ user: u, verb: "rename" })}>
+                      Edit nama
+                    </button>
                     {(u.status === "Aktif"
                       ? ["role", "revoke", "disable"]
                       : u.status === "Nonaktif"
@@ -373,15 +431,24 @@ export default function Administration({
                       ? "Pengaturan organisasi, administrasi akun, dokumen privat dan persetujuan."
                       : r.code === "hr"
                         ? "HR lintas outlet, rekrutmen sesuai penugasan dan pengajuan. Persetujuan keuangan oleh Owner."
-                        : ({
-                            finance: "Persiapan dan verifikasi penggajian sendiri. Persetujuan oleh Owner.",
-                            payroll: "Pengajuan periode dan perubahan gaji sendiri. Tanpa akses pembayaran.",
-                            auditor: "Baca log organisasi tanpa nama pelaku dan catatan privat.",
-                            recruiter: "Lowongan dan seleksi sesuai penugasan rekrutmen aktif. Tanpa akses data karyawan.",
-                            training: "Rencana dan evaluasi pelatihan milik sendiri.",
-                            it_admin: "Layanan mandiri dan tampilan status modul. Pengaturan tetap dikelola Owner.",
-                            staff: "Permohonan cuti dan surat pribadi."
-                          } as Record<string,string>)[r.code] || "Laporan, kinerja, absensi dan pengajuan pribadi. Akses tim belum aktif."}
+                        : (
+                            {
+                              finance:
+                                "Persiapan dan verifikasi penggajian sendiri. Persetujuan oleh Owner.",
+                              payroll:
+                                "Pengajuan periode dan perubahan gaji sendiri. Tanpa akses pembayaran.",
+                              auditor:
+                                "Baca log organisasi tanpa nama pelaku dan catatan privat.",
+                              recruiter:
+                                "Lowongan dan seleksi sesuai penugasan rekrutmen aktif. Tanpa akses data karyawan.",
+                              training:
+                                "Rencana dan evaluasi pelatihan milik sendiri.",
+                              it_admin:
+                                "Layanan mandiri dan tampilan status modul. Pengaturan tetap dikelola Owner.",
+                              staff: "Permohonan cuti dan surat pribadi.",
+                            } as Record<string, string>
+                          )[r.code] ||
+                          "Laporan, kinerja, absensi dan pengajuan pribadi. Akses tim belum aktif."}
                   </p>
                   <small>
                     {
@@ -429,7 +496,9 @@ export default function Administration({
               Object.entries(permissions).map(([key, label]) => {
                 const canEdit =
                   selected !== "owner" &&
-                  (selected === "hr" || key === "submit" || (selected === "recruiter" && key === "recruit"));
+                  (selected === "hr" ||
+                    key === "submit" ||
+                    (selected === "recruiter" && key === "recruit"));
                 const blocked = selectedRole.blocked.includes(key);
                 return (
                   <div className="master-row" key={key}>

@@ -2474,3 +2474,11 @@ td button:not([role="switch"]),
 .jj-person dd {margin:0;font-weight:600}
 .jj-person dt {color:#596271}
 .jj-person form {display:flex;justify-content:end}
+.ws .team .metrics button {display:grid;gap:8px;text-align:left;align-content:space-between;padding:16px;background:#fefefe;height:auto;white-space:normal;border:1px solid #d9dce2;border-radius:14px;color:#343742}
+.ws .team .metrics button:hover {border-color:#ed1c24}
+.ws .team .metrics strong {font-size:26px;line-height:1.1;color:#b71921}
+.ws .team-form {max-width:640px;display:grid;gap:16px}
+.ws .team-form label {display:grid;gap:6px;min-width:0}
+.ws .team-form :is(input,select) {width:100%;min-width:0}
+.ws .team .team-actions {display:flex;flex-wrap:wrap;gap:6px;flex:0 1 auto;justify-content:flex-end}
+.ws .team .master-row {overflow-wrap:anywhere;flex-wrap:wrap}

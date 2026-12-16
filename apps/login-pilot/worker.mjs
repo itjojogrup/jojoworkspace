@@ -120,6 +120,10 @@ function redirect(token = "", rec = false) {
 }
 
 const requirements = {
+  ledger_list: "",
+  ledger_change: "verb version reason",
+  team_list: "",
+  team_change: "verb version reason",
   admin_directory: "",
   admin_audit: "page",
   admin_user: "verb reason",
