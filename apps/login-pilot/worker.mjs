@@ -144,7 +144,7 @@ const requirements = {
   division: "name",
   position: "name division",
   reason: "name",
-  create: "name code join company location position",
+  create: "name join company location position",
   edit: "name id reason revision company location position",
   exit: "id revision exitDate exitReason",
   job: "name location position employment description count",
