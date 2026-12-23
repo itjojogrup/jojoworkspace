@@ -226,6 +226,7 @@ export default {
             !(await protectEmployee(body, env))
           )
             return api(null, 400);
+          if (body.action === "create") body.code = "JW-" + hex(crypto.getRandomValues(new Uint8Array(16))).toUpperCase();
           const inviteCode = body.action === "admin_user" && ["invite", "renew"].includes(body.verb)
             ? hex(crypto.getRandomValues(new Uint8Array(16))) : "";
           if (inviteCode) body.invite = await digest(inviteCode);
@@ -450,6 +451,7 @@ async function documents(req, env, hash) {
     return api(null, 400);
   if (body.action !== "company" && !(await protectEmployee(body, env)))
     return api(null, 400);
+  if (body.action === "create") body.code = "JW-" + hex(crypto.getRandomValues(new Uint8Array(16))).toUpperCase();
   const uploads = [];
   for (const [key, field] of body.action === "company"
     ? [["logo", "letterhead_logo_path"]]
