@@ -70,9 +70,9 @@ pub fn statement(data: &Value) -> Option<String> {
  AND length(trim(d->>'name')) BETWEEN 1 AND 150 AND coalesce(d->>'severity','GREEN') IN ('GREEN','YELLOW','RED')
  AND coalesce(d->>'rehirable','1') IN ('0','1')
  AND NOT EXISTS(SELECT FROM reasons r WHERE lower(trim(r.name))=lower(trim(d->>'name'))) RETURNING id)",
- "create" if placement && valid(&["name","join"])=>"
+ "create" if placement && valid(&["name","code","join"])=>"
  changed AS (INSERT INTO jojo_workspace_dev.employees(employee_code,full_name,join_date,brand_id,company_id,location_id,position_id)
- SELECT 'JW-' || upper(substr(md5(pg_catalog.gen_random_uuid()::text),1,16)),trim(d->>'name'),(d->>'join')::date,brand_id,company_id,location_id,position_id FROM destination,input RETURNING id)",
+ SELECT trim(d->>'code'),trim(d->>'name'),(d->>'join')::date,brand_id,company_id,location_id,position_id FROM destination,input RETURNING id)",
  "edit" if placement && valid(&["name","reason","id","revision"])=>"
  changed AS (UPDATE jojo_workspace_dev.employees e SET full_name=trim(d->>'name'),brand_id=t.brand_id,company_id=t.company_id,location_id=t.location_id,position_id=t.position_id,updated_at=now()
  FROM destination t,staff s,input WHERE e.id=s.id AND e.id=(d->>'id')::int AND e.is_active=1 AND e.xmin::text=d->>'revision' RETURNING e.id)",
