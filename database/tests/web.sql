@@ -1,5 +1,5 @@
 DO $qa$
-DECLARE u uuid; key1 text:=encode(jojo_workspace_dev.gen_random_bytes(32),'hex'); key2 text:=encode(jojo_workspace_dev.gen_random_bytes(32),'hex'); mail text:=gen_random_uuid()::text||'@example.invalid'; v jsonb; b text; x text; comp text; loc text; pos text; emp text; formdata jsonb; rid bigint; jid bigint; aid bigint;
+DECLARE u uuid; key1 text:=encode(jojo_workspace_dev.gen_random_bytes(32),'hex'); key2 text:=encode(jojo_workspace_dev.gen_random_bytes(32),'hex'); mail text:=gen_random_uuid()::text||'@example.invalid'; v jsonb; b text; x text; comp text; loc text; pos text; emp text; formdata jsonb; rid bigint; jid bigint; aid bigint; exit_reason text; rev text;
 BEGIN
  BEGIN
  INSERT INTO jojo_workspace_dev.organization(name) VALUES('Isolated QA') RETURNING id INTO u;
@@ -35,7 +35,8 @@ BEGIN
  SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','document','kind','logo','id',comp)::text)::jsonb INTO v;
  IF v->>'path' IS DISTINCT FROM 'workspace/v1/logo/test.png' THEN RAISE EXCEPTION 'company logo'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"reason","name":"QA Exit","severity":"YELLOW","rehirable":"0"}')::jsonb INTO v;
- IF NOT EXISTS(SELECT FROM jojo_workspace_dev.exit_reasons WHERE id=(v->>'id')::int AND severity='YELLOW' AND rehirable=0) THEN RAISE EXCEPTION 'reason'; END IF;
+ exit_reason:=v->>'id';
+ IF NOT EXISTS(SELECT FROM jojo_workspace_dev.exit_reasons WHERE id=exit_reason::int AND severity='YELLOW' AND rehirable=0) THEN RAISE EXCEPTION 'reason'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,'{"action":"read"}')::jsonb INTO v;
  IF (v->'staff'->0) ?| ARRAY['email','nik_encrypted','address_ktp'] THEN RAISE EXCEPTION 'list leak'; END IF;
  formdata:=formdata||jsonb_build_object('id',emp,'revision',v->'staff'->0->>'revision');
@@ -43,6 +44,22 @@ BEGIN
  IF v->>'email' IS DISTINCT FROM mail OR v->>'nik_saved' IS DISTINCT FROM 'true' OR v ? 'nik_encrypted' OR v ? 'ktp_photo_path' OR v->>'ktp_source' IS DISTINCT FROM 'external' OR v->>'cv_source' IS DISTINCT FROM 'r2' THEN RAISE EXCEPTION 'profile'; END IF;
  SELECT jojo_workspace_dev.web_call(key1,(formdata||'{"action":"edit","phone":"080000","reason":"QA"}'::jsonb)::text)::jsonb INTO v;
  IF v IS NULL OR NOT EXISTS(SELECT FROM jojo_workspace_dev.employees WHERE id=emp::int AND phone='080000' AND nik_encrypted='v1.test' AND children_count=0) THEN RAISE EXCEPTION 'edit'; END IF;
+ SELECT xmin::text INTO rev FROM jojo_workspace_dev.employees WHERE id=emp::int;
+ SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','exit','id',emp,'revision',rev,'exitDate','2025-01-02','exitReason',exit_reason)::text)::jsonb INTO v;
+ IF v IS NULL THEN RAISE EXCEPTION 'exit'; END IF;
+ SELECT xmin::text INTO rev FROM jojo_workspace_dev.employees WHERE id=emp::int;
+ IF EXISTS(SELECT FROM jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','rehire','revision',rev,'rejoin','2025-01-03','reason','QA test'))::text)) THEN RAISE EXCEPTION 'rehire disallowed'; END IF;
+ SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','reactivate','id',emp,'revision',rev,'reason','QA correction')::text)::jsonb INTO v;
+ IF v IS NULL OR NOT EXISTS(SELECT FROM jojo_workspace_dev.employees WHERE id=emp::int AND is_active=1 AND exit_date IS NULL AND exit_reason_id IS NULL AND join_date='2025-01-01' AND employee_code=substr(key1,1,12)) THEN RAISE EXCEPTION 'correction'; END IF;
+ IF NOT EXISTS(SELECT FROM jojo_workspace_dev.hr_event WHERE entity_id=emp::bigint AND action='reactivate' AND previous_placement->>'exit_date'='2025-01-02') THEN RAISE EXCEPTION 'correction history'; END IF;
+ UPDATE jojo_workspace_dev.exit_reasons SET rehirable=1 WHERE id=exit_reason::int;
+ SELECT xmin::text INTO rev FROM jojo_workspace_dev.employees WHERE id=emp::int;
+ SELECT jojo_workspace_dev.web_call(key1,jsonb_build_object('action','exit','id',emp,'revision',rev,'exitDate','2025-01-02','exitReason',exit_reason)::text)::jsonb INTO v;
+ IF v IS NULL THEN RAISE EXCEPTION 'exit for rehire'; END IF;
+ SELECT xmin::text INTO rev FROM jojo_workspace_dev.employees WHERE id=emp::int;
+ SELECT jojo_workspace_dev.web_call(key1,(formdata||jsonb_build_object('action','rehire','revision',rev,'rejoin','2025-01-03','reason','QA rehire'))::text)::jsonb INTO v;
+ IF v IS NULL OR NOT EXISTS(SELECT FROM jojo_workspace_dev.employees WHERE id=emp::int AND is_active=1 AND exit_date IS NULL AND exit_reason_id IS NULL AND join_date='2025-01-03' AND employee_code=substr(key1,1,12)) THEN RAISE EXCEPTION 'rehire'; END IF;
+ IF NOT EXISTS(SELECT FROM jojo_workspace_dev.hr_event WHERE entity_id=emp::bigint AND action='rehire' AND previous_placement->>'join_date'='2025-01-01' AND new_placement->>'join_date'='2025-01-03') THEN RAISE EXCEPTION 'rehire history'; END IF;
  INSERT INTO jojo_recruitment_dev.recruiters(email,password_hash,active) VALUES(mail,'disabled',1) RETURNING id INTO rid;
  INSERT INTO jojo_workspace_dev.hr_recruiter SELECT account_uuid,u,rid FROM jojo_workspace_dev.users WHERE email=mail;
  INSERT INTO jojo_recruitment_dev.jobs(title,brand,location,employment,description,created_by) VALUES('QA','QA','QA','PKWT','test',rid) RETURNING id INTO jid;

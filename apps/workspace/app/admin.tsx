@@ -38,6 +38,9 @@ type Hire = {
 };
 type Staff = Item & {
   join_date?: string;
+  exit_date?: string;
+  exit_reason_id?: number;
+  can_rehire?: boolean | null;
   outlet_name?: string;
   outlet_active?: boolean;
   gaps?: string[];
@@ -91,6 +94,8 @@ const labels = {
   create: "Tambah karyawan",
   edit: "Edit dan mutasi",
   exit: "Nonaktifkan",
+  reactivate: "Batalkan penonaktifan",
+  rehire: "Rehire karyawan",
   job: "Draf lowongan",
   stage: "Ubah tahap",
 };
@@ -303,6 +308,7 @@ export default function Admin({
         wait(false);
       }
     } else setProfile({});
+    showStaff(null);
     dropTo("");
     edit(s);
     window.scrollTo(0, 0);
@@ -339,6 +345,8 @@ export default function Admin({
       )
     )
       return;
+    if ((action === "reactivate" || action === "rehire") &&
+      !confirm(labels[action] + " " + staff?.name + "? Nomor karyawan tetap; perubahan dicatat.")) return;
     wait(true);
     notify("");
     try {
@@ -590,6 +598,7 @@ export default function Admin({
                 ["Divisi", name(data.divisions,data.positions.find(p=>p.id===detailStaff.position_id)?.division_id ?? 0)],
                 ["Jabatan", name(data.positions,detailStaff.position_id)],
                 ["Tanggal masuk", detailStaff.join_date || "Belum diisi"],
+                ...(!detailStaff.active ? [["Tanggal keluar", detailStaff.exit_date || "Belum tercatat"]] : []),
                 ["Penempatan", detailStaff.outlet_active === false ? "Outlet nonaktif" : "Lihat data outlet"],
                 ["Perlu ditinjau",detailStaff.gaps?.join(" · ") || "Tidak ada penanda"]
               ].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
@@ -619,6 +628,11 @@ export default function Admin({
           )}
           {detailTab === "Dokumen & identitas" && owner && <p><small>Nomor identitas dan rekening tidak ditampilkan. Status berkas bukan bukti verifikasi dokumen.</small></p>}
           {!detailStaff.active && <p><small>Profil tambahan nonaktif belum tersedia melalui API ini.</small></p>}
+          {!detailStaff.active && <div className="staff-actions">
+            <button type="button" onClick={()=>start("reactivate",detailStaff)}>Batalkan penonaktifan</button>
+            <button type="button" disabled={detailStaff.can_rehire !== true} onClick={()=>start("rehire",detailStaff)}>Rehire</button>
+            {detailStaff.can_rehire !== true && <small>Alasan keluar tidak mengizinkan rehire.</small>}
+          </div>}
           <form method="dialog"><button>Tutup</button></form>
         </dialog>
       )}
@@ -689,7 +703,7 @@ export default function Admin({
             key={action}
             onSubmit={submit}
             className={
-              ["create", "edit"].includes(action) ? "employee-form" : ""
+              ["create", "edit", "rehire"].includes(action) ? "employee-form" : ""
             }
           >
             <h2>
@@ -742,7 +756,7 @@ export default function Admin({
                 Perlu ditinjau · {staff.gaps.join(" · ")}
               </p>
             )}
-            {action === "edit" && (
+            {["edit", "reactivate", "rehire"].includes(action) && (
               <label>
                 Kode karyawan
                 <input readOnly value={staff?.code} />
@@ -760,7 +774,7 @@ export default function Admin({
                 <input name="code" maxLength={30} required />
               </label>
             )}
-            {!["exit", "stage"].includes(action) && (
+            {!["exit", "stage", "reactivate", "rehire"].includes(action) && (
               <label>
                 {action === "job"
                   ? "Judul lowongan"
@@ -789,7 +803,7 @@ export default function Admin({
                 />
               </label>
             )}
-            {["company", "location", "create", "edit", "job"].includes(
+            {["company", "location", "create", "edit", "rehire", "job"].includes(
               action,
             ) && (
               <label>
@@ -932,7 +946,7 @@ export default function Admin({
             )}
             {action === "position" &&
               select("division", "Divisi", data.divisions)}
-            {["edit", "create", "job"].includes(action) && (
+            {["edit", "create", "rehire", "job"].includes(action) && (
               <div key={hire?.candidate ?? brand} className="placement">
                 <label>
                   Outlet
@@ -943,7 +957,7 @@ export default function Admin({
                     onChange={(e) => setOutlet(+e.currentTarget.value)}
                   >
                     <option value="">Pilih outlet</option>
-                    {staff?.outlet_active === false &&
+                    {action !== "rehire" && staff?.outlet_active === false &&
                       staff.brand_id === brand && (
                         <option value={staff.location_id}>
                           {staff.outlet_name} · Nonaktif
@@ -1067,6 +1081,11 @@ export default function Admin({
                 profile={profile}
               />
             )}
+            {action === "reactivate" && <p>Hanya untuk kesalahan administrasi. Tanggal masuk dan penempatan tetap; tanggal dan alasan keluar dibatalkan dengan riwayat audit.</p>}
+            {action === "rehire" && <>
+              <p>Nomor karyawan tetap. Riwayat sebelumnya disimpan; periksa penempatan dan tanggal bergabung kembali. Kontrak, payroll, dan hak akses tidak diaktifkan otomatis.</p>
+              <label>Tanggal bergabung kembali<input name="rejoin" type="date" required /></label>
+            </>}
             {action === "exit" && (
               <>
                 {!data.reasons.length && (
@@ -1123,7 +1142,7 @@ export default function Admin({
                 </select>
               </label>
             )}
-            {["edit", "stage"].includes(action) && (
+            {["edit", "stage", "reactivate", "rehire"].includes(action) && (
               <label>
                 Alasan perubahan
                 <input name="reason" required maxLength={160} />
@@ -1382,6 +1401,10 @@ export default function Admin({
                               </div>
                             </dl>
                             <button onClick={()=>showStaff(s)}>Detail karyawan</button>
+                            {!s.active && <div className="staff-actions">
+                              <button onClick={() => start("reactivate", s)}>Batalkan penonaktifan</button>
+                              <button disabled={s.can_rehire !== true} onClick={() => start("rehire", s)}>Rehire</button>
+                            </div>}
                             {s.active && (
                               <div className="staff-actions">
                                 <button onClick={() => start("edit", s)}>
@@ -1451,6 +1474,10 @@ export default function Admin({
                           </td>
                           <td>
                             <button onClick={()=>showStaff(s)}>Detail karyawan</button>
+                            {!s.active && <>
+                              <button onClick={() => start("reactivate", s)}>Batalkan penonaktifan</button>{" "}
+                              <button disabled={s.can_rehire !== true} onClick={() => start("rehire", s)}>Rehire</button>
+                            </>}
                             {s.active && (
                               <>
                                 <button onClick={() => start("edit", s)}>
