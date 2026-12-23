@@ -3,6 +3,7 @@ import worker from "./worker.mjs";
 const origin = "https://workspace.example",
   env = { WEB_PEPPER: crypto.randomUUID(), WEB_DATABASE_URL: "test" };
 let session, proof;
+const usedEmployeeCodes = new Set();
 const email = "owner@example.invalid",
   password = crypto.randomUUID(),
   invite = crypto.randomUUID();
@@ -42,6 +43,9 @@ globalThis.fetch = async (url, init) => {
       active: ["hr"],
     });
   if (x.action === "create") {
+    assert.match(x.code, /^JW-[A-F0-9]{32}$/);
+    assert(!usedEmployeeCodes.has(x.code));
+    usedEmployeeCodes.add(x.code);
     assert(!json.includes("0123456789012345"));
     assert.match(x.nik_hash, /^[a-f0-9]{64}$/);
     for (const k of ["nik", "bank_account", "npwp"]) {
@@ -112,7 +116,6 @@ const digits = "0123456789012345";
 const emp = {
   action: "create",
   name: "QA",
-  code: "QA",
   join: "2025-01-01",
   company: "1",
   position: "1",
@@ -126,6 +129,7 @@ assert.equal(
   400,
 );
 assert.equal((await post("/api/admin", emp, cookie)).status, 200);
+assert.equal((await post("/api/admin", {...emp, code: "MANUAL-OVERRIDE"}, cookie)).status, 200);
 assert.equal((await post("/logout", {}, cookie)).status, 303);
 assert.equal(
   (await post("/api/admin", { action: "read" }, cookie)).status,

@@ -748,14 +748,16 @@ export default function Admin({
                 <input readOnly value={staff?.code} />
               </label>
             )}
-            {["brand", "create"].includes(action) && (
+            {action === "create" && (
               <label>
-                {action === "create" ? "Kode karyawan" : "Kode"}
-                <input
-                  name="code"
-                  maxLength={action === "brand" ? 30 : 40}
-                  required
-                />
+                Kode karyawan
+                <input value="Dibuat otomatis saat disimpan" readOnly />
+              </label>
+            )}
+            {action === "brand" && (
+              <label>
+                Kode
+                <input name="code" maxLength={30} required />
               </label>
             )}
             {!["exit", "stage"].includes(action) && (
