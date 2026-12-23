@@ -8,10 +8,17 @@ SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 LOCK TABLE jojo_workspace_dev.employees IN SHARE ROW EXCLUSIVE MODE;
 
--- Abort the migration rather than rewriting any duplicate legacy EMP numbers.
-CREATE UNIQUE INDEX employees_emp_number_unique
-ON jojo_workspace_dev.employees (employee_code)
-WHERE employee_code::text ~ '^EMP-[0-9]+$';
+-- Require the existing global unique constraint on employee_code.
+DO $check$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'jojo_workspace_dev.employees'::regclass
+      AND contype = 'u'
+      AND pg_catalog.pg_get_constraintdef(oid) = 'UNIQUE (employee_code)') THEN
+    RAISE EXCEPTION 'employees.employee_code unique constraint is required';
+  END IF;
+END;
+$check$;
 
 CREATE SEQUENCE jojo_workspace_dev.employee_number_seq AS bigint
   MINVALUE 1 START WITH 1 NO CYCLE;
@@ -45,7 +52,6 @@ BEGIN
     EXIT WHEN NOT EXISTS (
       SELECT 1 FROM jojo_workspace_dev.employees e
       WHERE e.employee_code = candidate
-        AND e.employee_code::text ~ '^EMP-[0-9]+$'
     );
   END LOOP;
   NEW.employee_code := candidate;
@@ -67,4 +73,4 @@ COMMIT;
 -- flow, including concurrent inserts and multipart document uploads.
 -- Sequence values may have gaps on rollback; do not reset or reuse numbers.
 -- Rollback (after assessing any dependencies): remove the trigger first;
--- keep the sequence and unique index to preserve allocated EMP identities.
+-- keep the sequence and existing unique constraint to preserve allocated EMP identities.
