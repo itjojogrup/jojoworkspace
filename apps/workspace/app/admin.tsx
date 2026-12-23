@@ -752,7 +752,6 @@ export default function Admin({
               <label>
                 Kode karyawan
                 <input value="Dibuat otomatis saat disimpan" readOnly />
-                <small>Kode unik diterbitkan sistem setelah data karyawan tersimpan.</small>
               </label>
             )}
             {action === "brand" && (
