@@ -112,7 +112,6 @@ const digits = "0123456789012345";
 const emp = {
   action: "create",
   name: "QA",
-  code: "QA",
   join: "2025-01-01",
   company: "1",
   position: "1",
@@ -126,6 +125,10 @@ assert.equal(
   400,
 );
 assert.equal((await post("/api/admin", emp, cookie)).status, 200);
+assert.equal(
+  (await post("/api/admin", { ...emp, code: "MANUAL-OVERRIDE" }, cookie)).status,
+  400,
+);
 assert.equal((await post("/logout", {}, cookie)).status, 303);
 assert.equal(
   (await post("/api/admin", { action: "read" }, cookie)).status,
