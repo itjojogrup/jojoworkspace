@@ -147,6 +147,8 @@ const requirements = {
   create: "name join company location position",
   edit: "name id reason revision company location position",
   exit: "id revision exitDate exitReason",
+  reactivate: "id revision reason",
+  rehire: "id revision reason rejoin company location position",
   job: "name location position employment description count",
   stage: "id from to reason",
   work_list: "module",

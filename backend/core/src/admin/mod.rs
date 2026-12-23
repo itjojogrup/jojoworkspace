@@ -80,6 +80,17 @@ pub fn statement(data: &Value) -> Option<String> {
  changed AS (UPDATE jojo_workspace_dev.employees e SET is_active=0,exit_date=(d->>'exitDate')::date,exit_reason_id=r.id,updated_at=now()
  FROM staff s,input,reasons r WHERE e.id=s.id AND e.id=(d->>'id')::int AND e.is_active=1 AND e.xmin::text=d->>'revision' AND r.id=(d->>'exitReason')::int
  AND (e.join_date IS NULL OR e.join_date<=(d->>'exitDate')::date) AND (d->>'exitDate')::date<=(now() at time zone 'Asia/Jakarta')::date RETURNING e.id)",
+ "reactivate" if valid(&["id","revision","reason"])=>"
+ changed AS (UPDATE jojo_workspace_dev.employees e SET is_active=1,exit_date=NULL,exit_reason_id=NULL,updated_at=now()
+ FROM staff s,input WHERE e.id=s.id AND e.id=(d->>'id')::int AND e.is_active=0 AND e.xmin::text=d->>'revision'
+ AND length(trim(d->>'reason')) BETWEEN 1 AND 160 RETURNING e.id)",
+ "rehire" if placement && valid(&["id","revision","reason","rejoin"])=>"
+ changed AS (UPDATE jojo_workspace_dev.employees e SET is_active=1,exit_date=NULL,exit_reason_id=NULL,join_date=(d->>'rejoin')::date,
+ brand_id=t.brand_id,company_id=t.company_id,location_id=t.location_id,position_id=t.position_id,updated_at=now()
+ FROM staff s,input,destination t WHERE e.id=s.id AND e.id=(d->>'id')::int AND e.is_active=0 AND e.xmin::text=d->>'revision'
+ AND s.can_rehire IS TRUE AND e.exit_date IS NOT NULL AND (d->>'rejoin')::date>e.exit_date
+ AND (d->>'rejoin')::date<=(now() at time zone 'Asia/Jakarta')::date
+ AND length(trim(d->>'reason')) BETWEEN 1 AND 160 RETURNING e.id)",
  "job" if valid(&["name","location","position","employment","description","count"]) && (1..=10000).contains(&text("count")?.parse::<i32>().ok()?)=>"
  added AS (INSERT INTO jojo_recruitment_dev.jobs(title,brand,location,employment,description,created_by)
  SELECT trim(d->>'name'),b.name,l.name,d->>'employment',d->>'description',r.id FROM locations l JOIN brands b ON b.id=l.brand_id,recruiter r,input,positions p
@@ -96,10 +107,14 @@ pub fn statement(data: &Value) -> Option<String> {
  _=>return None};
     Some(format!("{scope}, {op}, logged AS (
  INSERT INTO jojo_workspace_dev.hr_event(organization_id,actor_id,action,entity_id,reason,previous_placement,new_placement)
- SELECT org,actor,d->>'action',c.id,CASE WHEN d->>'action' IN ('stage','edit') THEN d->>'reason' END,
- CASE WHEN d->>'action' IN ('edit','exit') THEN jsonb_build_object('company',s.company_id,'position',s.position_id,'location',s.location_id) END,
- CASE WHEN d->>'action' IN ('edit','create') THEN jsonb_build_object('company',d->>'company','position',d->>'position','location',d->>'location') END
- FROM changed c CROSS JOIN input CROSS JOIN auth LEFT JOIN staff s ON s.id=c.id AND d->>'action' IN ('edit','exit')
+ SELECT org,actor,d->>'action',c.id,CASE WHEN d->>'action' IN ('stage','edit','reactivate','rehire') THEN d->>'reason' END,
+ CASE WHEN d->>'action' IN ('reactivate','rehire') THEN jsonb_build_object('company',s.company_id,'position',s.position_id,'location',s.location_id,'join_date',s.join_date,'exit_date',s.exit_date,'exit_reason_id',s.exit_reason_id,'active',false)
+ WHEN d->>'action' IN ('edit','exit') THEN jsonb_build_object('company',s.company_id,'position',s.position_id,'location',s.location_id,'join_date',s.join_date) END,
+ CASE WHEN d->>'action'='rehire' THEN jsonb_build_object('company',d->>'company','position',d->>'position','location',d->>'location','join_date',d->>'rejoin','active',true)
+ WHEN d->>'action'='reactivate' THEN jsonb_build_object('company',s.company_id,'position',s.position_id,'location',s.location_id,'join_date',s.join_date,'active',true)
+ WHEN d->>'action'='exit' THEN jsonb_build_object('exit_date',d->>'exitDate','exit_reason_id',d->>'exitReason','active',false)
+ WHEN d->>'action' IN ('edit','create') THEN jsonb_build_object('company',d->>'company','position',d->>'position','location',d->>'location') END
+ FROM changed c CROSS JOIN input CROSS JOIN auth LEFT JOIN staff s ON s.id=c.id AND d->>'action' IN ('edit','exit','reactivate','rehire')
  RETURNING entity_id)
  SELECT jsonb_build_object('id',entity_id::text)::text AS payload FROM logged"))
 }

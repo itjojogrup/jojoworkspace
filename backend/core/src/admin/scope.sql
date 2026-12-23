@@ -45,7 +45,9 @@ brands AS (
  JOIN locations l ON l.id=t.location_id JOIN positions p ON p.id=t.position_id CROSS JOIN recruiting
 ), staff AS (
  SELECT e.id,e.employee_code code,e.full_name name,e.brand_id,e.company_id,e.position_id,e.location_id,
- e.join_date,e.is_active=1 active,e.xmin::text revision,
+ e.join_date,e.exit_date,e.exit_reason_id,
+ (SELECT r.rehirable=1 FROM jojo_workspace_dev.exit_reasons r WHERE r.id=e.exit_reason_id) can_rehire,
+ e.is_active=1 active,e.xmin::text revision,
  outlet.name outlet_name,outlet.is_active=1 outlet_active,
  array_remove(ARRAY[
  CASE WHEN outlet.is_active<>1 AND e.is_active=1 THEN 'Outlet nonaktif' END,

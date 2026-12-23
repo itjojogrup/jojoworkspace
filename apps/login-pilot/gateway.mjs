@@ -35,7 +35,7 @@ for (const [, key, sql] of rust.matchAll(
     scope + ", " + (key === "create" ? hire(change) : change) + ", " + log,
   ]);
 }
-if (branches.length !== 16)
+if (branches.length !== 18)
   throw Error("Unexpected operation count " + branches.length);
 branches.push(["'master_rename'", scope + ", " + rename]);
 branches.push(["'master_detail'", scope + " " + detail]);

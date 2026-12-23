@@ -30,6 +30,7 @@ create table jojo_recruitment_dev.recruiters(id int,active int);
 create table jojo_recruitment_dev.jobs(id bigint,title text,status text);
 create table recruitment_job_targets(job_id bigint,headcount int,location_id int,position_id int);
 create table employees(id int,employee_code text,full_name text,brand_id int,company_id int,position_id int,location_id int,join_date date,is_active int,birth_date date,birth_place text,email text,phone text,nik_encrypted text,npwp_encrypted text,bank_account_encrypted text,bank_name text);
+alter table employees add column exit_date date,add column exit_reason_id int;
 alter table brands add column description text;
 alter table companies add column address text,add column npwp text,add column nib text,add column phone text,add column email text;
 alter table exit_reasons add column severity text default 'GREEN',add column rehirable int default 1;
@@ -272,7 +273,7 @@ insert into module_setting values(1,'hr',true);insert into session_principal val
     /master_employee_placement/,
   );
   await db.exec(
-    "alter table employees add column exit_date date,add column updated_at timestamp",
+    "alter table employees add column updated_at timestamp",
   );
   const revision = (
     await db.query("select xmin::text rev from employees where id=1")
@@ -321,6 +322,33 @@ insert into module_setting values(1,'hr',true);insert into session_principal val
       .exit_reason_id,
     1,
   );
+  const rev = async () => (await db.query("select xmin::text rev from employees where id=1")).rows[0].rev;
+  const status = async () => (await db.query("select is_active,exit_date::text,exit_reason_id,join_date::text,employee_code from employees where id=1")).rows[0];
+  await db.exec("update employees set join_date='2024-01-01',employee_code='EMP-000001' where id=1");
+  let correction = {action:"reactivate",id:"1",revision:await rev(),reason:"Kesalahan administrasi"};
+  assert.equal(await run({...correction,revision:"0"}),0);
+  assert.equal(await run({...correction,reason:" "}),0);
+  assert.equal(await run(correction),1);
+  assert.deepEqual(await status(),{is_active:1,exit_date:null,exit_reason_id:null,join_date:"2024-01-01",employee_code:"EMP-000001"});
+  assert.equal(await run(correction),0);
+  assert.equal((await db.query("select previous_placement->>'exit_date' AS old_exit from hr_event where action='reactivate'")).rows[0].old_exit,"2025-01-01");
+  await db.exec("update locations set is_active=1 where id=1");
+  assert.equal(await run({...exit,revision:await rev()}),1);
+  let rehire = {action:"rehire",id:"1",revision:await rev(),reason:"Bergabung kembali",rejoin:"2025-01-02",brand:"1",company:"1",location:"1",division:"1",position:"1"};
+  await db.exec("update exit_reasons set rehirable=0 where id=1");
+  assert.equal(await run(rehire),0);
+  await db.exec("update exit_reasons set rehirable=1 where id=1");
+  assert.equal(await run({...rehire,rejoin:"2025-01-01"}),0);
+  assert.equal(await run({...rehire,rejoin:"2099-01-01"}),0);
+  assert.equal(await run({...rehire,company:"999"}),0);
+  assert.equal(await run({...rehire,revision:"0"}),0);
+  await db.exec("update session_principal set role_code='recruiter'");
+  assert.equal(await run(rehire),0);
+  await db.exec("update session_principal set role_code='owner'");
+  assert.equal(await run(rehire),1);
+  assert.deepEqual(await status(),{is_active:1,exit_date:null,exit_reason_id:null,join_date:"2025-01-02",employee_code:"EMP-000001"});
+  assert.equal((await db.query("select previous_placement->>'join_date' AS old_join,new_placement->>'join_date' AS new_join from hr_event where action='rehire'")).rows[0].old_join,"2024-01-01");
+  assert.equal(await run(rehire),0);
   await db.exec("update module_setting set enabled=false");
   assert.equal(await detail("brand"), null);
   console.log("Postgres master and outlet tests passed");
